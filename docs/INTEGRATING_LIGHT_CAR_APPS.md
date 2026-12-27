@@ -198,6 +198,13 @@ Handle these commands:
 - `map_scroll`, `map_scale`, `map_locate` and `map_viewport` for pan, pinch,
   double-tap recenter and the visible rectangle. The `LightCarAppHandler`
   provides `onMapScroll`, `onMapScale`, `onMapLocate` and `onMapViewport`.
+  Override the eight-value `onMapViewport` overload to receive both the video
+  viewport and the visible rectangle in the original map-image coordinates;
+  its default delegates to the original four-value callback for compatibility.
+
+The exported service is intended only for the Light Car host. The SDK rejects
+Messenger requests unless the sender is `dev.jbrio.lightcar` and is not sharing
+its UID with another package.
 
 The complete working example is the Light Organic Maps tool
 (`dev.jbrio.lightmaps`), which runs an off-screen Organic Maps engine and

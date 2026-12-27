@@ -127,13 +127,19 @@ internal class ProjectedAppRouter(
     }
 
     private fun sendMapViewport(packageName: String) {
-        val viewport = navMapViewport(projectionLayout())
+        val layout = projectionLayout()
+        val viewport = navMapViewport(layout)
+        val mapViewport = navMapFrameViewport(layout)
         CarAppRegistry.mapViewport(
             packageName,
             viewport.left,
             viewport.top,
             viewport.right,
             viewport.bottom,
+            mapViewport.left,
+            mapViewport.top,
+            mapViewport.right,
+            mapViewport.bottom,
         )
     }
 

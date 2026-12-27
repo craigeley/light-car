@@ -36,11 +36,12 @@ class CarSessionControllerTest {
 
     @Test
     fun `invalid connect arguments fail before starting a session`() {
-        val blankHost = CarSessionController.connect("   ", 5277, ByteArray(0))
+        val filesDir = java.io.File("unused-test-files")
+        val blankHost = CarSessionController.connect("   ", 5277, ByteArray(0), filesDir = filesDir)
         assertTrue(blankHost.isFailure)
         assertEquals("Enter the head unit's address first", blankHost.exceptionOrNull()?.message)
 
-        val badPort = CarSessionController.connect("192.168.43.1", 0, ByteArray(0))
+        val badPort = CarSessionController.connect("192.168.43.1", 0, ByteArray(0), filesDir = filesDir)
         assertTrue(badPort.isFailure)
         assertEquals("Port must be between 1 and 65535", badPort.exceptionOrNull()?.message)
     }

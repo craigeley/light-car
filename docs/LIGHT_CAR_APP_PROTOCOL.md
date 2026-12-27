@@ -50,7 +50,8 @@ object MyLightCarApp : LightCarAppHandler {
 The service, Messenger and registry live in the SDK, so tools do not need to
 import Android service classes. Light Car can bind the service before the app's
 Activity has ever been opened; `onServiceCreated()` is the place to start
-headless work.
+headless work. It runs on the first authorized message from Light Car, not
+merely because another local app binds the exported service.
 
 ## Discovery and binding
 
@@ -136,8 +137,12 @@ The service answers each command with a fresh state reply.
 
 The SDK's `LightCarAppHandler` exposes typed hooks for the navigation
 extensions (`onSearch`, `onMapScroll`, `onMapScale`, `onMapViewport`,
-`onMapLocate`) and passes other commands to `onCommand`. The default
-implementations are no-ops, so older handlers keep working.
+`onMapLocate`) and passes other commands to `onCommand`. The extended
+`onMapViewport` overload receives both video-frame and original map-image
+rectangles. Its default implementation calls the original four-value overload,
+so existing handlers continue to receive the video-frame rectangle. The
+exported Messenger endpoint accepts messages only from the Light Car host
+package (`dev.jbrio.lightcar`), and rejects shared UIDs.
 
 ## Projected UI
 
@@ -173,8 +178,8 @@ center-cropped without stretching to fill the map destination, and touch
 hit-testing shares the same geometry as the renderer. Raw touch-panel
 coordinates are mapped into the video frame first. New hosts send the optional
 map-frame viewport fields so map apps can center guidance in the visible part
-of their cropped image; older apps ignore the extra keys and keep using the
-video-frame rectangle.
+of their cropped image; older handlers keep using the video-frame rectangle
+through the compatibility callback.
 
 ### Projection reliability
 

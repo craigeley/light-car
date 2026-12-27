@@ -263,12 +263,10 @@ commands, and lint reports no new errors.
   200-cycle connect/disconnect stress run. The controller's retry wiring is
   covered through `SessionRetry`; the controller object itself still has no
   injected-session test (planned with its Phase 4 split).
-- **Phase 2: partially done, decision pending.** Input coordinates and key
-  presses no longer go to the persisted log; certificate import/terms warnings
-  documented in `docs/INSTALLING.md`; current Wi-Fi trust-all posture recorded
-  in `ARCHITECTURE.md`. The Wi-Fi trust model and any certificate-pinning test
-  wait on your decision. USB and download paths were checked to use only the
-  public dev keystore and self-signed test certificate.
+- **Phase 2: done.** Wi-Fi learns a certificate pin per host:port and rejects
+  changes; users can clear pins in Certificate settings. USB keeps the cable
+  trust boundary. Certificate import/terms warnings are documented in
+  `docs/INSTALLING.md`, and pinning is covered by store and TLS handshake tests.
 - **Phase 3: done.** `CarLog` wraps a fixed ring, background writer and logcat;
   session lines and non-session failures (USB open, playback capture, phone
   volume restore, call routing, input handling, video pipeline, app/map
@@ -322,3 +320,13 @@ requests, and encoder recreation after a render failure. `CarSessionController`
 also has lifecycle tests for argument validation and a USB session ending and
 running projection cleanup. Real MediaCodec/MediaProjection behaviour still
 needs on-device checks when the car is available.
+
+## Third follow-up audit
+
+| Finding | Improvement | Status |
+|---|---|---|
+| Extended map-image viewport fields were sent but dropped before reaching app handlers | Added a backward-compatible eight-value `onMapViewport` overload; legacy handlers still receive the video rectangle, while new handlers can consume both coordinate spaces | Done; SDK unit test covers both callback paths |
+| Exported app Messenger endpoint accepted requests from arbitrary local apps | Protocol requests now require the `dev.jbrio.lightcar` UID and reject shared UIDs; state replies and commands are not processed for other callers | Done; pure host-UID policy test and integration docs added |
+| Damaged Wi-Fi pin data was silently treated as an empty pin store; failed replacement could overwrite the existing file | Existing unreadable/malformed stores now fail closed; pin writes use atomic replacement only; Certificate settings expose a clear action for damaged data | Done; corruption and write-failure tests added |
+| Lower-level TLS factories defaulted to trust-all | `AaTls.server` and the TCP session factory require an explicit trust manager; USB opts into trust-all explicitly | Done; trust policy is explicit at construction |
+| Comments still described Wi-Fi pinning as future work | Updated TLS, architecture, protocol and audit documentation | Done |

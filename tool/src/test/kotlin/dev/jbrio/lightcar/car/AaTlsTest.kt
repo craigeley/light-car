@@ -36,7 +36,7 @@ class AaTlsTest {
 
     @Test
     fun `handshake and application data round trip`() {
-        val server = AaTls.server(testKeyManager())
+        val server = AaTls.server(testKeyManager(), AaTls.trustAllManager())
         val client = AaTls.client(AaTls.trustAllManager())
         exchangeHandshake(server, client)
         assertTrue(client.handshakeComplete, "client handshake did not finish")
@@ -53,7 +53,7 @@ class AaTlsTest {
 
     @Test
     fun `records split across frames are buffered`() {
-        val server = AaTls.server(testKeyManager())
+        val server = AaTls.server(testKeyManager(), AaTls.trustAllManager())
         val client = AaTls.client(AaTls.trustAllManager())
         exchangeHandshake(server, client)
 
@@ -68,7 +68,7 @@ class AaTlsTest {
 
     @Test
     fun `encrypt before handshake is refused`() {
-        val server = AaTls.server(testKeyManager())
+        val server = AaTls.server(testKeyManager(), AaTls.trustAllManager())
         val result = runCatching { server.encrypt(byteArrayOf(1, 2, 3)) }
         assertEquals(true, result.isFailure)
     }
@@ -77,7 +77,7 @@ class AaTlsTest {
     fun `handshake accepts a head unit certificate the system does not trust`() {
         // A car's certificate chains to Google's automotive CA, which is not in
         // Android's system trust store. The server must still accept it.
-        val server = AaTls.server(testKeyManager())
+        val server = AaTls.server(testKeyManager(), AaTls.trustAllManager())
         val client = AaTls.client(AaTls.trustAllManager(), testKeyManager())
         exchangeHandshake(server, client)
         assertTrue(server.handshakeComplete, "server handshake did not finish")

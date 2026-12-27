@@ -11,6 +11,7 @@ import android.graphics.drawable.Drawable
 import dev.jbrio.lightcar.ProjectedApp
 import dev.jbrio.lightcar.ProjectedMetrics
 import dev.jbrio.lightcar.car.ProjectionLayout
+import dev.jbrio.lightcar.mapSourceCrop
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -46,6 +47,8 @@ internal class CarCanvasCache(
         inMutable = true
         inPreferredConfig = Bitmap.Config.ARGB_8888
     }
+    /** Normalized source crop shared with the viewport sent to the map app. */
+    val mapCrop = mapSourceCrop(layout)
     val mapSrcRect = Rect()
     val mapDstRect = Rect(
         layout.contentLeft,

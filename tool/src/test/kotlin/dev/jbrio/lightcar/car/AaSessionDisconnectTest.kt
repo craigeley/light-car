@@ -64,6 +64,7 @@ class AaSessionDisconnectTest {
                 link
             },
             keyManager = keyManager(),
+            trustManager = AaTls.trustAllManager(),
         )
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         try {
@@ -94,6 +95,7 @@ class AaSessionDisconnectTest {
                 error("link must not be opened after stop")
             },
             keyManager = keyManager(),
+            trustManager = AaTls.trustAllManager(),
         )
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         try {
@@ -116,6 +118,7 @@ class AaSessionDisconnectTest {
             targetLabel = "test",
             linkFactory = { link },
             keyManager = keyManager(),
+            trustManager = AaTls.trustAllManager(),
         )
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         try {
@@ -142,6 +145,7 @@ class AaSessionDisconnectTest {
                     targetLabel = "cycle-$cycle",
                     linkFactory = { link },
                     keyManager = keyManager(),
+                    trustManager = AaTls.trustAllManager(),
                 )
                 val job = session.start(scope)
                 link.awaitReading()
@@ -170,6 +174,7 @@ class AaSessionDisconnectTest {
             targetLabel = "test",
             linkFactory = { link },
             keyManager = keyManager(),
+            trustManager = AaTls.trustAllManager(),
         )
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         try {

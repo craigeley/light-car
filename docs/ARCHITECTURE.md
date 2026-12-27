@@ -81,7 +81,7 @@ car canvas.
 | `sdk/client/.../LightCallAudio.kt` | Routes active phone calls to the loudspeaker while projecting, with diagnostics sink |
 | `sdk/client/.../LightPushManager.kt` | Persists UnifiedPush endpoint, registration date and public key set (pubKey/auth) in DataStore |
 | `sdk/client/.../car/LightCarProtocol.kt` | Wire constants and `LightCarAppState` |
-| `sdk/client/.../car/LightCarAppService.kt` | Exported bound service, `LightCarAppHandler` and registry |
+| `sdk/client/.../car/LightCarAppService.kt` | Exported bound service restricted to the Light Car host UID, `LightCarAppHandler` and registry |
 | `sdk/client/.../car/LightCarApps.kt` | Host-side discovery, binding, state polling, commands and rebind handling |
 | `sdk/client/.../audio/LightAudio.kt` | Headless `Context.lightAudio()` factory used by apps without an open Activity |
 | `plugin/.../LightToolMetadata.kt`, `ManifestGenerator.kt` | `light-car` capability, `lightCarKind` and generated exported service |
@@ -191,7 +191,9 @@ controller instead.
   Later connections to that address must present the same certificate or the
   TLS handshake is rejected. A head unit that presents no certificate still
   connects, but the session log warns that its identity is not pinned. Pins can
-  be cleared from **Settings → Certificate**.
+  be cleared from **Settings → Certificate**. An unreadable or damaged pin
+  store blocks new Wi-Fi sessions until the user clears it; it is never treated
+  as an empty store.
 - **USB:** the phone is an Android Open Accessory; the car is the USB host.
   `LightUsb` requests permission and opens the accessory, then `UsbAaLink`
   exposes it as a stream. `UsbAaLink` buffers reads to at least one bulk
@@ -308,6 +310,9 @@ is alive, even if no screen is open. It:
 - republishes a sorted list of `ProjectedApp` snapshots to the controller.
 
 The SDK client handles reconnect attempts if an app's service process dies.
+The service remains exported for discovery, but processes protocol messages
+only when their sending UID belongs solely to `dev.jbrio.lightcar`; other local
+apps cannot query app state or issue playback/navigation commands through it.
 See [LIGHT_CAR_APP_PROTOCOL.md](LIGHT_CAR_APP_PROTOCOL.md) and
 [INTEGRATING_LIGHT_CAR_APPS.md](INTEGRATING_LIGHT_CAR_APPS.md) for the wire
 contract and developer steps.

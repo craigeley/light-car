@@ -56,7 +56,8 @@ class CertificateScreen(sealedActivity: SealedLightActivity) :
         }
         val info = remember(refresh) { PhoneCertificate.describe(pkcs12, password) }
         val pinFile = remember { File(filesDir, HeadUnitPinStore.FILE_NAME) }
-        val pinCount = remember(refresh) { HeadUnitPinStore(pinFile).count() }
+        val pinCountResult = remember(refresh) { runCatching { HeadUnitPinStore(pinFile).count() } }
+        val pinCount = pinCountResult.getOrNull() ?: 0
 
         AutoConnectOnUsbAttachEffect(lightContext) { navigateTo(::DriveScreen) }
 
@@ -98,6 +99,13 @@ class CertificateScreen(sealedActivity: SealedLightActivity) :
                 if (!imported) {
                     LightText(
                         text = "If your car refuses the connection, it may require a certificate issued by Google.",
+                        variant = LightTextVariant.Detail,
+                        lighten = true,
+                    )
+                }
+                pinCountResult.exceptionOrNull()?.let {
+                    LightText(
+                        text = "Saved Wi-Fi head-unit pins could not be read. Connections are blocked until they are cleared.",
                         variant = LightTextVariant.Detail,
                         lighten = true,
                     )
@@ -153,16 +161,23 @@ class CertificateScreen(sealedActivity: SealedLightActivity) :
                     )
                 }
 
-                if (pinCount > 0) {
+                if (pinCount > 0 || pinFile.exists()) {
                     LightRule(modifier = Modifier.padding(vertical = 1.5f.verticalGridUnitsAsDp()))
                     LightMenuRow(
                         title = "Forget saved Wi-Fi head units",
                         icon = LightIcons.TRASH,
-                        detail = "$pinCount pinned; reconnect to verify the certificate again",
+                        detail = if (pinCountResult.isSuccess) {
+                            "$pinCount pinned; reconnect to verify the certificate again"
+                        } else {
+                            "Pin data is damaged; clear it before reconnecting"
+                        },
                         showArrow = false,
                         onClick = {
-                            HeadUnitPinStore(pinFile).forgetAll()
-                            downloadStatus = "Forgot saved Wi-Fi head units"
+                            downloadStatus = if (HeadUnitPinStore(pinFile).forgetAll()) {
+                                "Forgot saved Wi-Fi head units"
+                            } else {
+                                "Could not clear saved Wi-Fi head units"
+                            }
                             refresh++
                         },
                     )

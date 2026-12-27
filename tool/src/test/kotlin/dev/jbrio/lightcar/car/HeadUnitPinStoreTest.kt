@@ -6,6 +6,9 @@ import java.security.KeyStore
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
 import javax.net.ssl.KeyManager
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -59,13 +62,33 @@ class HeadUnitPinStoreTest {
     @Test
     fun `a pin that cannot be written is reported as not saved`() {
         val blocker = Files.createTempDirectory("lightcar-pins-dir").toFile()
+        val parentFile = File(blocker, "not-a-directory").apply { writeText("block") }
         try {
-            val store = HeadUnitPinStore(blocker)
+            val store = HeadUnitPinStore(File(parentFile, "pins.txt"))
             assertFalse(store.remember("192.168.43.1:5277", "aa"))
             assertNull(store.fingerprint("192.168.43.1:5277"))
         } finally {
-            File(blocker.parentFile, "${blocker.name}.tmp").delete()
+            parentFile.delete()
             blocker.delete()
+        }
+    }
+
+    @Test
+    fun `damaged saved pins fail closed until the user clears them`() {
+        val (file, store) = tempStore()
+        try {
+            file.writeText("not-a-pin-entry\n")
+            val error = assertFailsWith<IllegalStateException> {
+                store.fingerprint("192.168.43.1:5277")
+            }
+            assertTrue(error.message.orEmpty().contains("damaged"))
+            assertFailsWith<IllegalStateException> {
+                store.remember("192.168.43.1:5277", "aa")
+            }
+            assertTrue(store.forgetAll())
+            assertNull(store.fingerprint("192.168.43.1:5277"))
+        } finally {
+            file.delete()
         }
     }
 
@@ -79,6 +102,39 @@ class HeadUnitPinStoreTest {
             assertEquals("BB", store.fingerprint("192.168.43.2:5277"))
             assertEquals(2, store.count())
         } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun `separate store instances cannot replace a pin during a first-connect race`() {
+        val (file, firstStore) = tempStore()
+        val secondStore = HeadUnitPinStore(file)
+        val ready = CountDownLatch(2)
+        val start = CountDownLatch(1)
+        val results = ConcurrentLinkedQueue<Pair<String, Boolean>>()
+        try {
+            val first = Thread {
+                ready.countDown()
+                start.await()
+                results += "AA" to firstStore.remember("192.168.43.1:5277", "AA")
+            }
+            val second = Thread {
+                ready.countDown()
+                start.await()
+                results += "BB" to secondStore.remember("192.168.43.1:5277", "BB")
+            }
+            first.start()
+            second.start()
+            assertTrue(ready.await(5, TimeUnit.SECONDS))
+            start.countDown()
+            first.join(5_000)
+            second.join(5_000)
+
+            assertEquals(1, results.count { it.second })
+            assertEquals(results.single { it.second }.first, firstStore.fingerprint("192.168.43.1:5277"))
+        } finally {
+            start.countDown()
             file.delete()
         }
     }

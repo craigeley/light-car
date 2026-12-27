@@ -113,7 +113,7 @@ class WifiViewModel : com.thelightphone.sdk.LightViewModel<Unit>() {
         openDrive.value = false
     }
 
-    fun connect(pkcs12: ByteArray, password: String, filesDir: File? = null) {
+    fun connect(pkcs12: ByteArray, password: String, filesDir: File) {
         if (busy.value || CarSessionController.state.value.isActive) return
         viewModelScope.launch {
             busy.value = true

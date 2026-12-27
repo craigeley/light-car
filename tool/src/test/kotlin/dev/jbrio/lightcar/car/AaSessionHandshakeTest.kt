@@ -79,6 +79,7 @@ class AaSessionHandshakeTest {
         targetLabel = "test",
         linkFactory = { link },
         keyManager = keyManager(),
+        trustManager = AaTls.trustAllManager(),
         handshakePolicy = policy,
     )
 

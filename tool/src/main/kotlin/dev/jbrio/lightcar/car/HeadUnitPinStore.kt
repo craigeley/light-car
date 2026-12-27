@@ -1,6 +1,8 @@
 package dev.jbrio.lightcar.car
 
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
@@ -15,7 +17,8 @@ import javax.net.ssl.X509TrustManager
  * the app's private files directory and is excluded from backups.
  */
 class HeadUnitPinStore(private val file: File) {
-    private val lock = Any()
+    // All instances in this process address the same app-private pin file.
+    private val lock: Any get() = STORE_LOCK
 
     fun fingerprint(hostKey: String): String? = synchronized(lock) {
         read()[encodeKey(hostKey)]
@@ -38,27 +41,37 @@ class HeadUnitPinStore(private val file: File) {
         write(entries)
     }
 
-    fun forgetAll() {
+    fun forgetAll(): Boolean {
         synchronized(lock) {
-            runCatching { file.delete() }
+            val deleted = !file.exists() || runCatching { file.delete() }.getOrDefault(false)
             runCatching { File(file.parentFile, "${file.name}.tmp").delete() }
+            return deleted && !file.exists()
         }
     }
 
     private fun read(): Map<String, String> {
-        if (!file.isFile) return emptyMap()
-        return runCatching {
-            buildMap {
-                file.readLines().forEach { line ->
-                    val tab = line.indexOf('\t')
-                    if (tab > 0 && tab < line.lastIndex) {
-                        val key = line.substring(0, tab)
-                        val value = normalizeFingerprint(line.substring(tab + 1))
-                        if (value.isNotBlank()) put(key, value)
-                    }
+        if (!file.exists()) return emptyMap()
+        check(file.isFile) { "Saved Wi-Fi head-unit pins are not a readable file; clear them in Certificate settings" }
+        val lines = runCatching { file.readLines() }.getOrElse {
+            throw IllegalStateException("Could not read saved Wi-Fi head-unit pins; clear them in Certificate settings", it)
+        }
+        check(lines.isNotEmpty()) { "Saved Wi-Fi head-unit pins are empty or damaged; clear them in Certificate settings" }
+        return buildMap {
+            lines.forEach { line ->
+                val tab = line.indexOf('\t')
+                check(tab > 0 && tab < line.lastIndex) {
+                    "Saved Wi-Fi head-unit pins are damaged; clear them in Certificate settings"
+                }
+                val key = line.substring(0, tab)
+                val value = normalizeFingerprint(line.substring(tab + 1))
+                check(key.isNotBlank() && value.isNotBlank()) {
+                    "Saved Wi-Fi head-unit pins are damaged; clear them in Certificate settings"
+                }
+                check(put(key, value) == null) {
+                    "Saved Wi-Fi head-unit pins contain duplicate entries; clear them in Certificate settings"
                 }
             }
-        }.getOrDefault(emptyMap())
+        }
     }
 
     private fun write(entries: Map<String, String>): Boolean =
@@ -67,9 +80,12 @@ class HeadUnitPinStore(private val file: File) {
             val temp = File(file.parentFile, "${file.name}.tmp")
             try {
                 temp.writeText(entries.entries.joinToString("\n") { (key, value) -> "$key\t$value" } + "\n")
-                if (!temp.renameTo(file)) {
-                    file.writeText(temp.readText())
-                }
+                Files.move(
+                    temp.toPath(),
+                    file.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
                 true
             } finally {
                 temp.delete()
@@ -80,6 +96,7 @@ class HeadUnitPinStore(private val file: File) {
         hostKey.replace('\t', ' ').replace('\n', ' ').replace('\r', ' ')
 
     companion object {
+        private val STORE_LOCK = Any()
         const val FILE_NAME: String = "headunit-pins.txt"
 
         fun normalizeFingerprint(fingerprint: String): String =

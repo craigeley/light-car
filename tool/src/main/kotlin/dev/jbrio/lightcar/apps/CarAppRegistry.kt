@@ -37,6 +37,18 @@ interface CarAppConnection {
     fun mapScroll(dx: Float, dy: Float) {}
     fun mapScale(factor: Float, focusX: Float, focusY: Float) {}
     fun mapViewport(left: Float, top: Float, right: Float, bottom: Float) {}
+    fun mapViewport(
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+        mapLeft: Float,
+        mapTop: Float,
+        mapRight: Float,
+        mapBottom: Float,
+    ) {
+        mapViewport(left, top, right, bottom)
+    }
     fun mapLocate() {}
 }
 
@@ -64,6 +76,16 @@ private class SdkCarAppConnection(private val client: LightCarAppClient) : CarAp
         client.sendMapScale(factor, focusX, focusY)
     override fun mapViewport(left: Float, top: Float, right: Float, bottom: Float) =
         client.sendMapViewport(left, top, right, bottom)
+    override fun mapViewport(
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+        mapLeft: Float,
+        mapTop: Float,
+        mapRight: Float,
+        mapBottom: Float,
+    ) = client.sendMapViewport(left, top, right, bottom, mapLeft, mapTop, mapRight, mapBottom)
     override fun mapLocate() = client.sendMapLocate()
 }
 
@@ -199,8 +221,24 @@ object CarAppRegistry {
         sendToApp(packageName, "map zoom") { it.mapScale(factor, focusX, focusY) }
 
     /** Tells the projected map app which part of its frame is visible. */
+    fun mapViewport(
+        packageName: String,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+        mapLeft: Float,
+        mapTop: Float,
+        mapRight: Float,
+        mapBottom: Float,
+    ): Boolean =
+        sendToApp(packageName, "map viewport") {
+            it.mapViewport(left, top, right, bottom, mapLeft, mapTop, mapRight, mapBottom)
+        }
+
+    /** Sends the same rectangle for both the video frame and the map image frame. */
     fun mapViewport(packageName: String, left: Float, top: Float, right: Float, bottom: Float): Boolean =
-        sendToApp(packageName, "map viewport") { it.mapViewport(left, top, right, bottom) }
+        mapViewport(packageName, left, top, right, bottom, left, top, right, bottom)
 
     /** Asks the projected map app to recenter/follow the current location. */
     fun mapLocate(packageName: String): Boolean =

@@ -328,6 +328,7 @@ class AaSessionLoopbackTest {
             host = "127.0.0.1",
             port = serverSocket.localPort,
             keyManager = keyManager(),
+            trustManager = AaTls.trustAllManager(),
             onTlsEstablished = { reportedFingerprint.set(it) },
         )
         verifyProjection(session, fake)

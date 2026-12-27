@@ -4,11 +4,23 @@ import dev.jbrio.lightcar.car.ProjectionLayout
 import kotlin.math.abs
 import kotlin.math.hypot
 
+/** Source sub-rectangle of a map image, in normalized image coordinates. */
+data class MapSourceCrop(
+    val left: Float,
+    val top: Float,
+    val right: Float,
+    val bottom: Float,
+) {
+    val width: Float get() = right - left
+    val height: Float get() = bottom - top
+}
+
+/** Light Organic Maps emits 960x540 JPEG frames. */
+private const val MAP_FRAME_ASPECT = 16f / 9f
+
 /**
- * Normalized visible map rectangle (0..1 of the projected map frame). Light
- * Maps forwards it to Organic Maps with Framework.nativeSetVisibleRect so the
- * vehicle arrow and route are centered in the area not covered by Light Car's
- * guidance band and control bar, like Android Auto's onVisibleAreaChanged.
+ * Normalized visible map rectangle (0..1 of the projected video frame). An
+ * older Maps build uses this as-is; new builds prefer [navMapFrameViewport].
  */
 data class MapViewport(
     val left: Float,
@@ -16,6 +28,26 @@ data class MapViewport(
     val right: Float,
     val bottom: Float,
 )
+
+/**
+ * The map image is center-cropped into Light Car's full content-width map
+ * destination. This is the source crop that fills that destination without
+ * stretching.
+ */
+fun mapSourceCrop(layout: ProjectionLayout): MapSourceCrop {
+    val m = projectionMetrics(layout)
+    val dstWidth = layout.contentWidth.toFloat().coerceAtLeast(1f)
+    val dstHeight = (m.tabBottom - m.contentTop).coerceAtLeast(1f)
+    val dstAspect = dstWidth / dstHeight
+    val cropWidth = if (dstAspect > MAP_FRAME_ASPECT) 1f else dstAspect / MAP_FRAME_ASPECT
+    val cropHeight = if (dstAspect > MAP_FRAME_ASPECT) MAP_FRAME_ASPECT / dstAspect else 1f
+    return MapSourceCrop(
+        left = (1f - cropWidth) / 2f,
+        top = (1f - cropHeight) / 2f,
+        right = (1f + cropWidth) / 2f,
+        bottom = (1f + cropHeight) / 2f,
+    )
+}
 
 fun navMapViewport(layout: ProjectionLayout): MapViewport {
     val m = projectionMetrics(layout)
@@ -28,6 +60,34 @@ fun navMapViewport(layout: ProjectionLayout): MapViewport {
     val right = (m.right / width).coerceIn(left, 1f)
     val top = ((m.contentTop + band) / height).coerceIn(0f, 1f)
     val bottom = (m.tabTop / height).coerceIn(top, 1f)
+    return MapViewport(left, top, right, bottom)
+}
+
+/**
+ * Same visible rectangle as [navMapViewport], expressed in map-image
+ * coordinates so it lines up with the source crop that [drawNavMap] renders.
+ */
+fun navMapFrameViewport(
+    layout: ProjectionLayout,
+    crop: MapSourceCrop = mapSourceCrop(layout),
+): MapViewport {
+    val m = projectionMetrics(layout)
+    val dstLeft = layout.contentLeft.toFloat()
+    val dstTop = m.contentTop
+    val dstWidth = layout.contentWidth.toFloat().coerceAtLeast(1f)
+    val dstHeight = (m.tabBottom - m.contentTop).coerceAtLeast(1f)
+
+    fun mapX(videoX: Float): Float =
+        (crop.left + ((videoX - dstLeft) / dstWidth) * crop.width).coerceIn(0f, 1f)
+
+    fun mapY(videoY: Float): Float =
+        (crop.top + ((videoY - dstTop) / dstHeight) * crop.height).coerceIn(0f, 1f)
+
+    val band = m.contentHeight * 0.40f
+    val left = mapX(m.left)
+    val right = mapX(m.right).coerceAtLeast(left)
+    val top = mapY(m.contentTop + band)
+    val bottom = mapY(m.tabTop).coerceAtLeast(top)
     return MapViewport(left, top, right, bottom)
 }
 

@@ -226,15 +226,12 @@ class AaTls private constructor(private val engine: SSLEngine) {
 
         /**
          * The phone side of AA: the TLS server the head unit connects to.
-         *
-         * Head units present a certificate chained to Google's automotive CA,
-         * which is not in Android's system trust store. Like AARE/AASDK we
-         * accept it (a pin store could be added later) instead of letting the
-         * platform reject every real car.
+         * Callers must choose a trust policy explicitly: Wi-Fi uses the learned
+         * certificate pin, while USB relies on the physical cable boundary.
          */
         fun server(
             keyManager: KeyManager,
-            trustManager: X509TrustManager = trustAllManager(),
+            trustManager: X509TrustManager,
         ): AaTls {
             val context = SSLContext.getInstance("TLS")
             context.init(arrayOf(keyManager), arrayOf(trustManager), null)

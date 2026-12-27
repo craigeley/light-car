@@ -12,7 +12,7 @@ import android.util.Log
 
 /** Implemented by a tool opting into the SDK's `light-car` capability. */
 interface LightCarAppHandler {
-    /** The service was created in this process; bring up any background state. */
+    /** The authorized Light Car host first contacted the service; start background state. */
     fun onServiceCreated() {}
 
     /** Current state for Light Car's next poll. Called on the main thread. */
@@ -32,6 +32,22 @@ interface LightCarAppHandler {
 
     /** Visible map area as fractions of the map frame (`map_viewport` command). */
     fun onMapViewport(left: Float, top: Float, right: Float, bottom: Float) {}
+
+    /**
+     * Visible rectangles in the projected video frame and original map-image
+     * frame. The default preserves compatibility with handlers implementing
+     * the original video-frame-only callback.
+     */
+    fun onMapViewport(
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+        mapLeft: Float,
+        mapTop: Float,
+        mapRight: Float,
+        mapBottom: Float,
+    ) = onMapViewport(left, top, right, bottom)
 
     /** Recenter/cycle the map location mode (`map_locate` command). */
     fun onMapLocate() {}
@@ -54,20 +70,21 @@ object LightCarAppRegistry {
  * register a [LightCarAppHandler] with [LightCarAppRegistry].
  */
 class LightCarAppService : Service() {
+    private var handlerInitialized = false
+
     private val messenger = Messenger(Handler(Looper.getMainLooper()) { message ->
         onProtocolMessage(message)
         true
     })
 
-    override fun onCreate() {
-        super.onCreate()
-        runCatching { LightCarAppRegistry.handler?.onServiceCreated() }
-            .onFailure { Log.e(TAG, "Light Car app setup failed", it) }
-    }
-
     override fun onBind(intent: Intent?): IBinder = messenger.binder
 
     private fun onProtocolMessage(message: Message) {
+        if (!isAuthorizedHost(message.sendingUid)) {
+            Log.w(TAG, "Rejected Light Car protocol message from an unauthorized uid")
+            return
+        }
+        initializeHandler()
         when (message.what) {
             LightCarProtocol.MSG_STATE_REQUEST -> replyState(message)
             LightCarProtocol.MSG_COMMAND -> {
@@ -89,11 +106,16 @@ class LightCarAppService : Service() {
                                 data.getFloat(LightCarProtocol.KEY_MAP_FOCUS_X, 0.5f),
                                 data.getFloat(LightCarProtocol.KEY_MAP_FOCUS_Y, 0.5f),
                             )
-                            LightCarProtocol.CMD_MAP_VIEWPORT -> handler.onMapViewport(
-                                data.getFloat(LightCarProtocol.KEY_MAP_LEFT, 0f),
-                                data.getFloat(LightCarProtocol.KEY_MAP_TOP, 0f),
-                                data.getFloat(LightCarProtocol.KEY_MAP_RIGHT, 1f),
-                                data.getFloat(LightCarProtocol.KEY_MAP_BOTTOM, 1f),
+                            LightCarProtocol.CMD_MAP_VIEWPORT -> dispatchMapViewport(
+                                handler = handler,
+                                left = data.getFloat(LightCarProtocol.KEY_MAP_LEFT, 0f),
+                                top = data.getFloat(LightCarProtocol.KEY_MAP_TOP, 0f),
+                                right = data.getFloat(LightCarProtocol.KEY_MAP_RIGHT, 1f),
+                                bottom = data.getFloat(LightCarProtocol.KEY_MAP_BOTTOM, 1f),
+                                mapLeft = data.getFloat(LightCarProtocol.KEY_MAP_FRAME_LEFT, 0f),
+                                mapTop = data.getFloat(LightCarProtocol.KEY_MAP_FRAME_TOP, 0f),
+                                mapRight = data.getFloat(LightCarProtocol.KEY_MAP_FRAME_RIGHT, 1f),
+                                mapBottom = data.getFloat(LightCarProtocol.KEY_MAP_FRAME_BOTTOM, 1f),
                             )
                             LightCarProtocol.CMD_MAP_LOCATE -> handler.onMapLocate()
                             else -> handler.onCommand(command, itemIndex)
@@ -103,6 +125,26 @@ class LightCarAppService : Service() {
                 replyState(message)
             }
         }
+    }
+
+    private fun initializeHandler() {
+        if (handlerInitialized) return
+        val handler = LightCarAppRegistry.handler ?: return
+        handlerInitialized = true
+        runCatching { handler.onServiceCreated() }
+            .onFailure { Log.e(TAG, "Light Car app setup failed", it) }
+    }
+
+    private fun isAuthorizedHost(callingUid: Int): Boolean {
+        val hostUid = runCatching {
+            packageManager.getPackageUid(LightCarProtocol.HOST_PACKAGE_NAME, 0)
+        }.getOrNull() ?: return false
+        // Do not authorize a shared UID that also belongs to another package.
+        return isAuthorizedLightCarHost(
+            callingUid,
+            hostUid,
+            packageManager.getPackagesForUid(callingUid),
+        )
     }
 
     private fun replyState(message: Message) {

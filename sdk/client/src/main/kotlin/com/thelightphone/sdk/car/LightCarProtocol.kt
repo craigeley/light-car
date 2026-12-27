@@ -19,6 +19,8 @@ package com.thelightphone.sdk.car
  * The string values are the on-wire contract and must stay stable.
  */
 object LightCarProtocol {
+    /** Package allowed to drive the exported app protocol service. */
+    const val HOST_PACKAGE_NAME = "dev.jbrio.lightcar"
     const val ACTION_APP = "dev.jbrio.lightcar.action.APP"
     const val META_PROTOCOL = "dev.jbrio.lightcar.protocol"
     const val META_KIND = "dev.jbrio.lightcar.kind"
@@ -104,6 +106,14 @@ object LightCarProtocol {
     const val CMD_MAP_VIEWPORT = "map_viewport"
     const val CMD_MAP_LOCATE = "map_locate"
 }
+
+internal fun isAuthorizedLightCarHost(
+    callingUid: Int,
+    hostUid: Int?,
+    packagesForUid: Array<String>?,
+): Boolean =
+    callingUid == hostUid &&
+        packagesForUid?.contentEquals(arrayOf(LightCarProtocol.HOST_PACKAGE_NAME)) == true
 
 /** State a Light Car protocol app returns for the projected screen. */
 data class LightCarAppState(

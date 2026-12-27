@@ -30,6 +30,43 @@ class ProjectedMapInputTest {
     }
 
     @Test
+    fun `map frame viewport accounts for the center crop of the map image`() {
+        val layout = ProjectionLayout.full(1280, 720)
+        val crop = mapSourceCrop(layout)
+        assertEquals(0f, crop.left, 0.001f)
+        assertEquals(1f, crop.right, 0.001f)
+        assertEquals(0.0275f, crop.top, 0.002f)
+        assertEquals(0.9725f, crop.bottom, 0.002f)
+
+        val viewport = navMapFrameViewport(layout)
+        assertEquals(0.0309f, viewport.left, 0.002f)
+        assertEquals(0.9691f, viewport.right, 0.002f)
+        assertEquals(0.4275f, viewport.top, 0.002f)
+        assertEquals(0.8375f, viewport.bottom, 0.002f)
+    }
+
+    @Test
+    fun `map frame viewport stays inside the source crop for wide tall and inset layouts`() {
+        val layouts = listOf(
+            ProjectionLayout.full(1280, 720),
+            ProjectionLayout.full(800, 1200),
+            ProjectionLayout.full(1920, 720).copy(insetLeft = 40, insetTop = 20, insetRight = 40, insetBottom = 70),
+            ProjectionLayout.full(1280, 720).copy(marginLeft = 15, marginTop = 10, insetLeft = 30, insetBottom = 40),
+        )
+        for (layout in layouts) {
+            val m = projectionMetrics(layout)
+            val crop = mapSourceCrop(layout)
+            val viewport = navMapFrameViewport(layout)
+            val dstAspect = layout.contentWidth.toFloat() / (m.tabBottom - m.contentTop)
+            val cropAspect = (crop.width * 16f / 9f) / crop.height
+            assertEquals(dstAspect, cropAspect, 0.01f, "crop should fill the map destination without stretch")
+            assertTrue(viewport.left >= crop.left - 0.001f && viewport.right <= crop.right + 0.001f)
+            assertTrue(viewport.top >= crop.top - 0.001f && viewport.bottom <= crop.bottom + 0.001f)
+            assertTrue(viewport.right > viewport.left && viewport.bottom > viewport.top)
+        }
+    }
+
+    @Test
     fun `single finger drag emits normalized scroll deltas`() {
         val gesture = ProjectedMapGesture()
         assertNull(gesture.onPress(1, mapX, mapY, 1_000L, m))

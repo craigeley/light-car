@@ -79,21 +79,15 @@ private fun CarCanvasRenderer.mapBitmapFor(app: ProjectedApp): Bitmap? {
 internal fun CarCanvasRenderer.drawNavMap(state: DriveUiState, app: ProjectedApp) {
     resetPaint()
     val mapTop = m.contentTop
-    val mapBottom = m.tabBottom
     val image = mapBitmapFor(app)
     if (image != null) {
         if (image.width != cache.mapSrcWidth || image.height != cache.mapSrcHeight) {
-            val dstW = m.usableWidth
-            val dstH = mapBottom - mapTop
-            val scale = maxOf(dstW / image.width, dstH / image.height)
-            val srcW = dstW / scale
-            val srcH = dstH / scale
-            cache.mapSrcRect.set(
-                ((image.width - srcW) / 2f).toInt(),
-                ((image.height - srcH) / 2f).toInt(),
-                ((image.width + srcW) / 2f).toInt(),
-                ((image.height + srcH) / 2f).toInt(),
-            )
+            val crop = cache.mapCrop
+            val srcLeft = (crop.left * image.width).roundToInt().coerceIn(0, image.width - 1)
+            val srcTop = (crop.top * image.height).roundToInt().coerceIn(0, image.height - 1)
+            val srcRight = (crop.right * image.width).roundToInt().coerceIn(srcLeft + 1, image.width)
+            val srcBottom = (crop.bottom * image.height).roundToInt().coerceIn(srcTop + 1, image.height)
+            cache.mapSrcRect.set(srcLeft, srcTop, srcRight, srcBottom)
             cache.mapSrcWidth = image.width
             cache.mapSrcHeight = image.height
         }

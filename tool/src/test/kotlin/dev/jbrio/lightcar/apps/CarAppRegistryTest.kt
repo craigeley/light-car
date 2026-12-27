@@ -103,13 +103,28 @@ class CarAppRegistryTest {
             assertTrue(CarAppRegistry.search(mapsInfo.packageName, "Market Street"))
             assertTrue(CarAppRegistry.mapScroll(mapsInfo.packageName, 0.25f, -0.5f))
             assertTrue(CarAppRegistry.mapScale(mapsInfo.packageName, 1.25f, 0.4f, 0.6f))
-            assertTrue(CarAppRegistry.mapViewport(mapsInfo.packageName, 0.1f, 0.2f, 0.9f, 0.8f))
+            assertTrue(
+                CarAppRegistry.mapViewport(
+                    mapsInfo.packageName,
+                    0.1f,
+                    0.2f,
+                    0.9f,
+                    0.8f,
+                    0.15f,
+                    0.24f,
+                    0.85f,
+                    0.76f,
+                ),
+            )
             assertTrue(CarAppRegistry.mapLocate(mapsInfo.packageName))
             assertEquals(listOf("toggle" to -1, "next" to -1, "project_start" to -1), connection.commands)
             assertEquals(listOf("Market Street"), connection.searches)
             assertEquals(listOf(0.25f to -0.5f), connection.mapScrolls)
             assertEquals(listOf(Triple(1.25f, 0.4f, 0.6f)), connection.mapScales)
-            assertEquals(listOf(listOf(0.1f, 0.2f, 0.9f, 0.8f)), connection.mapViewports)
+            assertEquals(
+                listOf(listOf(0.1f, 0.2f, 0.9f, 0.8f, 0.15f, 0.24f, 0.85f, 0.76f)),
+                connection.mapViewports,
+            )
             assertEquals(1, connection.mapLocates)
             assertFalse(CarAppRegistry.command("not.installed", LightCarProtocol.CMD_TOGGLE))
             assertFalse(CarAppRegistry.search("not.installed", "Market"))
@@ -462,6 +477,19 @@ class CarAppRegistryTest {
 
         override fun mapViewport(left: Float, top: Float, right: Float, bottom: Float) {
             mapViewports += listOf(left, top, right, bottom)
+        }
+
+        override fun mapViewport(
+            left: Float,
+            top: Float,
+            right: Float,
+            bottom: Float,
+            mapLeft: Float,
+            mapTop: Float,
+            mapRight: Float,
+            mapBottom: Float,
+        ) {
+            mapViewports += listOf(left, top, right, bottom, mapLeft, mapTop, mapRight, mapBottom)
         }
 
         override fun mapLocate() {

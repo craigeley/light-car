@@ -42,7 +42,7 @@ class AaSession internal constructor(
     internal val phoneName: String = "Light Phone 3",
     private val certificateNote: String = "",
     /** Trust policy for the head unit certificate; USB keeps the cable as its boundary. */
-    private val trustManager: X509TrustManager = AaTls.trustAllManager(),
+    private val trustManager: X509TrustManager,
     /** Called once TLS is up with the head unit certificate fingerprint, if one was sent. */
     private val onTlsEstablished: (String?) -> Unit = {},
     /** Whether the phone originates pings; like the official phone, only on Wi-Fi. */
@@ -507,7 +507,7 @@ class AaSession internal constructor(
             onLogLine: (CarLogLine) -> Unit = {},
             phoneName: String = "Light Phone 3",
             certificateNote: String = "",
-            trustManager: X509TrustManager = AaTls.trustAllManager(),
+            trustManager: X509TrustManager,
             onTlsEstablished: (String?) -> Unit = {},
             onVideoRefresh: () -> Unit = {},
         ): AaSession = AaSession(
@@ -542,6 +542,7 @@ class AaSession internal constructor(
             onLogLine = onLogLine,
             phoneName = phoneName,
             certificateNote = certificateNote,
+            trustManager = AaTls.trustAllManager(),
             sendPings = false,
             onVideoRefresh = onVideoRefresh,
         )

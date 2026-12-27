@@ -84,52 +84,46 @@ object CarSessionController {
         port: Int,
         pkcs12: ByteArray,
         password: String = PhoneCertificate.DEFAULT_PASSWORD,
-        filesDir: File? = null,
+        filesDir: File,
     ): Result<Unit> = runCatching {
         require(host.isNotBlank()) { "Enter the head unit's address first" }
         require(port in 1..65535) { "Port must be between 1 and 65535" }
         val targetHost = host.trim()
         val targetKey = "$targetHost:$port"
-        val pinStore = filesDir?.let { HeadUnitPinStore(File(it, HeadUnitPinStore.FILE_NAME)) }
-        val pinned = pinStore?.fingerprint(targetKey)
+        val pinStore = HeadUnitPinStore(File(filesDir, HeadUnitPinStore.FILE_NAME))
+        val pinned = pinStore.fingerprint(targetKey)
         val newSession = AaSession.tcp(
             host = targetHost,
             port = port,
             keyManager = keyManagerFor(pkcs12, password),
-            trustManager = if (pinStore != null) {
-                PinnedHeadUnitTrustManager(pinned)
-            } else {
-                AaTls.trustAllManager()
-            },
+            trustManager = PinnedHeadUnitTrustManager(pinned),
             onTlsEstablished = { fingerprint ->
-                if (pinStore != null) {
-                    if (pinned != null) {
-                        if (fingerprint == null || !pinned.equals(fingerprint, ignoreCase = true)) {
-                            throw AaProtocolException(
-                                "TLS failed: the head unit did not match its saved certificate",
-                            )
-                        }
-                    } else if (fingerprint != null) {
-                        if (!pinStore.remember(targetKey, fingerprint)) {
-                            val saved = pinStore.fingerprint(targetKey)
-                            throw AaProtocolException(
-                                if (saved != null) {
-                                    "TLS failed: the head unit certificate changed while connecting"
-                                } else {
-                                    "TLS failed: could not save the Wi-Fi head unit certificate"
-                                },
-                            )
-                        }
-                        CarLog.report(
-                            CarLogLevel.Info,
-                            "Saved Wi-Fi head unit certificate for $targetKey",
-                        )
-                    } else {
-                        CarLog.report(
-                            CarLogLevel.Warn,
-                            "Wi-Fi head unit presented no certificate; its identity is not pinned",
+                if (pinned != null) {
+                    if (fingerprint == null || !pinned.equals(fingerprint, ignoreCase = true)) {
+                        throw AaProtocolException(
+                            "TLS failed: the head unit did not match its saved certificate",
                         )
                     }
+                } else if (fingerprint != null) {
+                    if (!pinStore.remember(targetKey, fingerprint)) {
+                        val saved = pinStore.fingerprint(targetKey)
+                        throw AaProtocolException(
+                            if (saved != null) {
+                                "TLS failed: the head unit certificate changed while connecting"
+                            } else {
+                                "TLS failed: could not save the Wi-Fi head unit certificate"
+                            },
+                        )
+                    }
+                    CarLog.report(
+                        CarLogLevel.Info,
+                        "Saved Wi-Fi head unit certificate for $targetKey",
+                    )
+                } else {
+                    CarLog.report(
+                        CarLogLevel.Warn,
+                        "Wi-Fi head unit presented no certificate; its identity is not pinned",
+                    )
                 }
             },
             onInput = ::safeHandleInput,

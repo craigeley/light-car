@@ -454,6 +454,15 @@ object CarSessionController {
             }
             when (event.touchAction) {
                 AaEnums.TOUCH_PRESS -> {
+                    val zoom = if (points.size == 1) {
+                        MapZoomControls.hit(points[0].x, points[0].y, metrics)
+                    } else {
+                        null
+                    }
+                    if (zoom != null) {
+                        router.handleMapZoom(zoom)
+                        return
+                    }
                     var consumed = false
                     points.forEach { point ->
                         val inMap = point.x >= metrics.left && point.x <= metrics.right &&

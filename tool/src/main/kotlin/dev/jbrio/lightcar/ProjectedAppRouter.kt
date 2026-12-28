@@ -190,8 +190,22 @@ internal class ProjectedAppRouter(
                 driveUi.update { it.copy(navPage = NavPage.Map, navQuery = "") }
                 ensureMapProjection(packageName, alwaysViewport = true)
             }
+            is CarUiAction.NavMapZoom -> handleMapZoom(action.zoom)
             else -> Unit
         }
+    }
+
+    /** Zoom buttons use the existing map_scale command around the visible map center. */
+    fun handleMapZoom(zoom: MapZoom) {
+        val packageName = driveUi.value.selectedApp ?: return
+        mapGesture.reset()
+        val viewport = navMapFrameViewport(projectionLayout())
+        CarAppRegistry.mapScale(
+            packageName,
+            zoom.factor,
+            (viewport.left + viewport.right) / 2f,
+            (viewport.top + viewport.bottom) / 2f,
+        )
     }
 
     /** Toggles between a media app's now-playing page and its library list. */

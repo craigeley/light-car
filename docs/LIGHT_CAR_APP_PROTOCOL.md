@@ -111,6 +111,7 @@ Optional navigation fields:
 | `maneuver` | string | Structured navigation turn: `straight`, `slight_left`, `left`, `sharp_left`, `slight_right`, `right`, `sharp_right`, `uturn_left`, `uturn_right`, `roundabout`, `arrival` or `ferry`; blank falls back to `title` |
 | `speed_mps` | float | Current GPS speed in m/s (`0` when unknown or stopped) |
 | `speed_limit_mps` | float | Road speed limit in m/s (`< 0` when unknown) |
+| `distance_unit` | string | Optional preferred unit: `km` or `mi`; blank follows the host locale. Used for the projected speed pill |
 
 ### Commands
 
@@ -156,10 +157,12 @@ package (`dev.jbrio.lightcar`), and rejects shared UIDs.
   up to the visible rows of the item list. Tapping a row sends `play_item`;
   `PLAYER` returns to now playing.
 - **Navigation map:** full-bleed app map frame with a top scrim carrying the
-  clock, turn glyph, instruction and detail line, map attribution and a
-  speed/limit pill. Bottom bar: `BACK`, `SEARCH`, `START/STOP` (`toggle`),
-  `NEXT` (`next`). While no frame is available the centre shows
-  `Starting map…` / `Waiting for the map…` or the app's error.
+  clock, turn glyph, instruction and detail line, map attribution, a
+  speed/limit pill on the bottom-right and minus/plus zoom buttons mirroring
+  it on the bottom-left. The zoom buttons send the existing `map_scale`
+  command around the visible map center. Bottom bar: `BACK`, `SEARCH`,
+  `START/STOP` (`toggle`), `NEXT` (`next`). While no frame is available the
+  centre shows `Starting map…` / `Waiting for the map…` or the app's error.
 - **Navigation search:** query field with a caret and a QWERTY keyboard
   (number row `1-0`, `QWERTYUIOP`, centred `ASDFGHJKL`, and `ZXCVBNM` flanked
   by `-` and delete on its edges; each drawn keycap has a larger full-cell touch

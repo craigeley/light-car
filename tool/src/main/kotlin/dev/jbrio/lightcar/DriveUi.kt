@@ -67,6 +67,8 @@ data class ProjectedApp(
     /** Current GPS speed and road speed limit in m/s (limit < 0 when unknown). */
     val speedMps: Float = 0f,
     val speedLimitMps: Float = -1f,
+    /** Preferred distance/speed unit from the app: "km" or "mi"; blank follows locale. */
+    val distanceUnit: String = "",
 ) {
     val displayTitle: String get() = title.ifBlank { label }
 
@@ -244,6 +246,7 @@ sealed interface CarUiAction {
     data object NavSubmitSearch : CarUiAction
     data object NavResultsEdit : CarUiAction
     data class NavSelectResult(val index: Int) : CarUiAction
+    data class NavMapZoom(val zoom: MapZoom) : CarUiAction
 }
 
 /**
@@ -253,6 +256,47 @@ sealed interface CarUiAction {
 sealed interface NavKey {
     data class Glyph(val char: Char) : NavKey
     data object Delete : NavKey
+}
+
+/** Buttons on the projected navigation map; factors match a normal pinch step. */
+enum class MapZoom(val factor: Float) {
+    Out(0.6666667f),
+    In(1.5f),
+}
+
+data class MapZoomButton(
+    val left: Float,
+    val top: Float,
+    val right: Float,
+    val bottom: Float,
+) {
+    val centerX: Float get() = (left + right) / 2f
+    val centerY: Float get() = (top + bottom) / 2f
+    fun contains(x: Float, y: Float): Boolean = x >= left && x <= right && y >= top && y <= bottom
+}
+
+/**
+ * Shared geometry for the projected map's plus/minus controls. They sit in the
+ * map's bottom-left corner, mirroring the speed-limit pill on the bottom-right.
+ */
+object MapZoomControls {
+    private const val WIDTH_UNITS = 0.132f
+    private const val HEIGHT_UNITS = 0.156f
+    private const val GAP_UNITS = 0.018f
+    private const val MARGIN_UNITS = 0.035f
+
+    fun button(zoom: MapZoom, m: ProjectedMetrics): MapZoomButton {
+        val width = m.unit * WIDTH_UNITS
+        val height = m.unit * HEIGHT_UNITS
+        val gap = m.unit * GAP_UNITS
+        val margin = m.unit * MARGIN_UNITS
+        val left = m.left + margin + if (zoom == MapZoom.In) width + gap else 0f
+        val top = m.tabTop - margin - height
+        return MapZoomButton(left, top, left + width, top + height)
+    }
+
+    fun hit(x: Float, y: Float, m: ProjectedMetrics): MapZoom? =
+        MapZoom.entries.firstOrNull { button(it, m).contains(x, y) }
 }
 
 /** One keycap positioned in key-width columns (0..[NavLayout.KEY_COLUMNS]) on the keyboard. */
@@ -391,7 +435,9 @@ object DriveInput {
         fun zone4(): Int = ((xf - m.left) / zoneWidth).toInt().coerceIn(0, 3)
         return when (state.navPage) {
             NavPage.Map -> {
-                if (!inBar) return null
+                if (!inBar) {
+                    return MapZoomControls.hit(xf, yf, m)?.let { CarUiAction.NavMapZoom(it) }
+                }
                 when (zone4()) {
                     0 -> CarUiAction.BackToApps
                     1 -> CarUiAction.NavOpenSearch

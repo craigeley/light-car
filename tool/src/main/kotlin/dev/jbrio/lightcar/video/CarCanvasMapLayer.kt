@@ -7,6 +7,8 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
 import dev.jbrio.lightcar.DriveUiState
+import dev.jbrio.lightcar.MapZoom
+import dev.jbrio.lightcar.MapZoomControls
 import dev.jbrio.lightcar.NavKey
 import dev.jbrio.lightcar.NavLayout
 import dev.jbrio.lightcar.ProjectedApp
@@ -225,6 +227,8 @@ internal fun CarCanvasRenderer.drawNavMap(state: DriveUiState, app: ProjectedApp
 
     drawSpeedPill(app)
 
+    drawMapZoomControls()
+
     drawMapControls(app)
 }
 
@@ -240,11 +244,40 @@ private fun CarCanvasRenderer.drawGuidanceGlyph(maneuver: String, title: String,
  * modelled on CoMaps' Android Auto SurfaceCallback speed pill. Hidden when
  * stationary and without a known limit, like CoMaps' 2 m/s threshold.
  */
+private fun CarCanvasRenderer.drawMapZoomControls() {
+    val radius = m.unit * 0.030f
+    val borderWidth = maxOf(1.5f, m.unit * 0.0025f)
+    val glyphHalf = m.unit * 0.025f
+    val glyphWidth = maxOf(2.2f, m.unit * 0.006f)
+    for (zoom in MapZoom.entries) {
+        val button = MapZoomControls.button(zoom, m)
+        cache.workRect.set(button.left, button.top, button.right, button.bottom)
+        paint.style = Paint.Style.FILL
+        paint.color = Color.argb(215, 18, 18, 18)
+        canvas.drawRoundRect(cache.workRect, radius, radius, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = borderWidth
+        paint.color = Color.argb(170, 235, 235, 235)
+        canvas.drawRoundRect(cache.workRect, radius, radius, paint)
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.strokeWidth = glyphWidth
+        paint.color = Color.WHITE
+        val cx = button.centerX
+        val cy = button.centerY
+        canvas.drawLine(cx - glyphHalf, cy, cx + glyphHalf, cy, paint)
+        if (zoom == MapZoom.In) {
+            canvas.drawLine(cx, cy - glyphHalf, cx, cy + glyphHalf, paint)
+        }
+    }
+    paint.style = Paint.Style.FILL
+    paint.strokeCap = Paint.Cap.BUTT
+}
+
 private fun CarCanvasRenderer.drawSpeedPill(app: ProjectedApp) {
     val speedVisible = app.speedMps >= MIN_VISIBLE_SPEED_MPS
     val limitMps = app.speedLimitMps.takeIf { it > 0.05f }
     if (!speedVisible && limitMps == null) return
-    val factor = cache.speedFactor()
+    val factor = cache.speedFactor(app.distanceUnit)
     val exceeded = limitMps != null && speedVisible && app.speedMps > limitMps
 
     val signSize = m.unit * 0.120f

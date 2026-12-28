@@ -445,6 +445,7 @@ object CarAppRegistry {
             maneuver = state.maneuver,
             speedMps = state.speedMps,
             speedLimitMps = state.speedLimitMps,
+            distanceUnit = state.distanceUnit,
         )
     }
 

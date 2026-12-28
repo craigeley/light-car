@@ -20,7 +20,8 @@ the Light Car app protocol.
   up automatically, including while Light Car is already running in the
   background.
 - Handles media pages with transport controls and a tappable library, and
-  navigation pages with a live map, address search and turn guidance.
+  navigation pages with a live map, minus/plus and pinch zoom, address search
+  and turn guidance.
 - Plays phone media through the car speakers using Android's playback capture.
   The phone's media volume is muted while projecting and restored on
   disconnect.

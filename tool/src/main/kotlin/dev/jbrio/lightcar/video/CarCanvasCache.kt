@@ -16,6 +16,13 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+internal fun speedFactorFor(distanceUnit: String, country: String): Float = when {
+    distanceUnit == "mi" || distanceUnit == "miles" || distanceUnit == "imperial" -> 2.23694f
+    distanceUnit == "km" || distanceUnit == "kilometers" || distanceUnit == "metric" -> 3.6f
+    country == "US" || country == "LR" || country == "MM" || country == "GB" -> 2.23694f
+    else -> 3.6f
+}
+
 /**
  * Reusable drawing caches and scratch buffers shared by the renderer's text,
  * control and map layers. One renderer instance owns one cache; draw calls
@@ -81,7 +88,7 @@ internal class CarCanvasCache(
     private val ellipsisBolds = BooleanArray(4)
     private val ellipsisResults = arrayOfNulls<String>(4)
     private var ellipsisNext = 0
-    private var speedLocale: Locale? = null
+    private var speedUnitKey: String? = null
     private var cachedSpeedFactor = 3.6f
     private var metaSubtitle: String? = null
     private var metaAlbum: String? = null
@@ -164,14 +171,13 @@ internal class CarCanvasCache(
         return lines
     }
 
-    fun speedFactor(): Float {
-        val locale = Locale.getDefault()
-        if (locale != speedLocale) {
-            speedLocale = locale
-            cachedSpeedFactor = when (locale.country.uppercase(Locale.US)) {
-                "US", "LR", "MM", "GB" -> 2.23694f
-                else -> 3.6f
-            }
+    fun speedFactor(distanceUnit: String = ""): Float {
+        val explicit = distanceUnit.trim().lowercase(Locale.US)
+        val country = Locale.getDefault().country.uppercase(Locale.US)
+        val key = if (explicit.isNotEmpty()) "unit:$explicit" else "locale:$country"
+        if (key != speedUnitKey) {
+            speedUnitKey = key
+            cachedSpeedFactor = speedFactorFor(explicit, country)
         }
         return cachedSpeedFactor
     }

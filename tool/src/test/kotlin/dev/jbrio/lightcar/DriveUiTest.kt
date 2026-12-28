@@ -1,5 +1,6 @@
 package dev.jbrio.lightcar
 
+import dev.jbrio.lightcar.video.speedFactorFor
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -179,6 +180,47 @@ class DriveUiTest {
         assertEquals("START", nav.copy(playing = false).navigationActionLabel)
         assertEquals(listOf("in 200 m", "12 mins / 3.5 km"), nav.metaLines)
         assertEquals("Navigating", nav.statusLine)
+    }
+
+    @Test
+    fun `projected map zoom controls mirror the speed pill on the left`() {
+        val layout = dev.jbrio.lightcar.car.ProjectionLayout.full(1280, 720)
+        val nav = ProjectedApp(
+            packageName = "dev.jbrio.lightmaps",
+            label = "Maps",
+            kind = ProjectedAppKind.NAVIGATION,
+            ready = true,
+        )
+        val state = DriveUiState(apps = listOf(nav), selectedApp = nav.packageName)
+        val m = projectionMetrics(layout)
+        val out = MapZoomControls.button(MapZoom.Out, m)
+        val zoomIn = MapZoomControls.button(MapZoom.In, m)
+        assertTrue(out.left > m.left && out.right < (m.left + m.right) / 2f)
+        assertTrue(out.right < zoomIn.left)
+        assertEquals(out.bottom, zoomIn.bottom, 0.01f)
+        assertEquals(m.tabTop - m.unit * 0.035f, out.bottom, 0.01f)
+        assertEquals(
+            CarUiAction.NavMapZoom(MapZoom.Out),
+            DriveInput.actionForTouch(out.centerX.toInt(), out.centerY.toInt(), layout, state),
+        )
+        assertEquals(
+            CarUiAction.NavMapZoom(MapZoom.In),
+            DriveInput.actionForTouch(zoomIn.centerX.toInt(), zoomIn.centerY.toInt(), layout, state),
+        )
+        assertEquals(
+            null,
+            DriveInput.actionForTouch(((out.right + zoomIn.left) / 2f).toInt(), out.centerY.toInt(), layout, state),
+        )
+        assertTrue(MapZoom.In.factor > 1f)
+        assertTrue(MapZoom.Out.factor < 1f)
+    }
+
+    @Test
+    fun `projected speed pill prefers app units over locale`() {
+        assertEquals(2.23694f, speedFactorFor("mi", "IN"), 0.001f)
+        assertEquals(3.6f, speedFactorFor("km", "US"), 0.001f)
+        assertEquals(3.6f, speedFactorFor("", "IN"), 0.001f)
+        assertEquals(2.23694f, speedFactorFor("", "US"), 0.001f)
     }
 
     @Test

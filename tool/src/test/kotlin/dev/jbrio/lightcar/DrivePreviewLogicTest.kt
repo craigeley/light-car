@@ -84,7 +84,7 @@ class DrivePreviewLogicTest {
     @Test
     fun `navigation preview controls toggle start and stop`() {
         val idle = navigationPreviewControls(maps)
-        assertEquals(listOf("BACK", "START", "NEXT"), idle.map { it.label })
+        assertEquals(listOf("BACK", "START", "RECENT"), idle.map { it.label })
         assertEquals(
             listOf(
                 PreviewControlIcon.Back,

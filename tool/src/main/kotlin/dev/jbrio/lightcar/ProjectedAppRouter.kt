@@ -81,6 +81,7 @@ internal class ProjectedAppRouter(
                 showLibrary = false,
                 navPage = NavPage.Map,
                 navQuery = "",
+                listPage = 0,
             )
         }
         mapGesture.reset()
@@ -191,6 +192,10 @@ internal class ProjectedAppRouter(
                 ensureMapProjection(packageName, alwaysViewport = true)
             }
             is CarUiAction.NavMapZoom -> handleMapZoom(action.zoom)
+            CarUiAction.NavLocate -> {
+                mapGesture.reset()
+                CarAppRegistry.mapLocate(packageName)
+            }
             else -> Unit
         }
     }
@@ -210,7 +215,12 @@ internal class ProjectedAppRouter(
 
     /** Toggles between a media app's now-playing page and its library list. */
     fun toggleLibrary() {
-        driveUi.update { it.copy(showLibrary = !it.showLibrary) }
+        driveUi.update { it.copy(showLibrary = !it.showLibrary, listPage = 0) }
+    }
+
+    /** Shows the next page of a launcher or library list that is longer than the screen. */
+    fun nextListPage() {
+        driveUi.update { it.copy(listPage = it.listPage + 1) }
     }
 
     /** Sends a transport/app command to the open protocol app. */

@@ -463,6 +463,10 @@ object CarSessionController {
                         router.handleMapZoom(zoom)
                         return
                     }
+                    if (points.size == 1 && MapZoomControls.hitLocate(points[0].x, points[0].y, metrics)) {
+                        router.applyNavAction(CarUiAction.NavLocate)
+                        return
+                    }
                     var consumed = false
                     points.forEach { point ->
                         val inMap = point.x >= metrics.left && point.x <= metrics.right &&
@@ -511,6 +515,8 @@ object CarSessionController {
                         is CarUiAction.OpenApp -> openApp(it.packageName)
                         CarUiAction.BackToApps -> openApp(null)
                         CarUiAction.ToggleLibrary -> toggleLibrary()
+                        CarUiAction.ToggleShuffle -> appCommand(LightCarProtocol.CMD_SHUFFLE)
+                        CarUiAction.NextListPage -> router.nextListPage()
                         is CarUiAction.Command -> appCommand(it.command, it.itemIndex)
                         else -> router.applyNavAction(it)
                     }

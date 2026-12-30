@@ -8,10 +8,12 @@ import android.graphics.Paint
 import android.graphics.Shader
 import dev.jbrio.lightcar.DriveUiState
 import dev.jbrio.lightcar.MapZoom
+import dev.jbrio.lightcar.MapZoomButton
 import dev.jbrio.lightcar.MapZoomControls
 import dev.jbrio.lightcar.NavKey
 import dev.jbrio.lightcar.NavLayout
 import dev.jbrio.lightcar.ProjectedApp
+import dev.jbrio.lightcar.R
 import kotlin.math.roundToInt
 
 private val guidanceWords = arrayOf(
@@ -251,14 +253,8 @@ private fun CarCanvasRenderer.drawMapZoomControls() {
     val glyphWidth = maxOf(2.2f, m.unit * 0.006f)
     for (zoom in MapZoom.entries) {
         val button = MapZoomControls.button(zoom, m)
-        cache.workRect.set(button.left, button.top, button.right, button.bottom)
-        paint.style = Paint.Style.FILL
-        paint.color = Color.argb(215, 18, 18, 18)
-        canvas.drawRoundRect(cache.workRect, radius, radius, paint)
+        drawMapButtonFrame(button, radius, borderWidth)
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = borderWidth
-        paint.color = Color.argb(170, 235, 235, 235)
-        canvas.drawRoundRect(cache.workRect, radius, radius, paint)
         paint.strokeCap = Paint.Cap.ROUND
         paint.strokeWidth = glyphWidth
         paint.color = Color.WHITE
@@ -269,8 +265,22 @@ private fun CarCanvasRenderer.drawMapZoomControls() {
             canvas.drawLine(cx, cy - glyphHalf, cx, cy + glyphHalf, paint)
         }
     }
+    val locate = MapZoomControls.locate(m)
+    drawMapButtonFrame(locate, radius, borderWidth)
+    drawIcon(R.drawable.ic_proj_locate, locate.centerX, locate.centerY, glyphHalf * 1.2f, Color.WHITE)
     paint.style = Paint.Style.FILL
     paint.strokeCap = Paint.Cap.BUTT
+}
+
+private fun CarCanvasRenderer.drawMapButtonFrame(button: MapZoomButton, radius: Float, borderWidth: Float) {
+    cache.workRect.set(button.left, button.top, button.right, button.bottom)
+    paint.style = Paint.Style.FILL
+    paint.color = Color.argb(215, 18, 18, 18)
+    canvas.drawRoundRect(cache.workRect, radius, radius, paint)
+    paint.style = Paint.Style.STROKE
+    paint.strokeWidth = borderWidth
+    paint.color = Color.argb(170, 235, 235, 235)
+    canvas.drawRoundRect(cache.workRect, radius, radius, paint)
 }
 
 private fun CarCanvasRenderer.drawSpeedPill(app: ProjectedApp) {

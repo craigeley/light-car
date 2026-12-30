@@ -65,5 +65,5 @@ fun navigationPreviewControls(app: ProjectedApp): List<PreviewControl> = listOf(
         if (app.playing) PreviewControlIcon.Pause else PreviewControlIcon.Play,
         PreviewControlAction.AppCommand(LightCarProtocol.CMD_TOGGLE),
     ),
-    PreviewControl("NEXT", PreviewControlIcon.Next, PreviewControlAction.AppCommand(LightCarProtocol.CMD_NEXT)),
+    PreviewControl("RECENT", PreviewControlIcon.Next, PreviewControlAction.AppCommand(LightCarProtocol.CMD_NEXT)),
 )

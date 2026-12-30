@@ -402,6 +402,12 @@ private fun PhoneAppPage(app: ProjectedApp, showLibrary: Boolean) {
                 }
             }
             LightRule()
+            LightMenuRow(
+                title = if (app.shuffle) "Shuffle on" else "Shuffle off",
+                icon = LightIcons.SHUFFLE,
+                showArrow = false,
+                onClick = { CarSessionController.appCommand(com.thelightphone.sdk.car.LightCarProtocol.CMD_SHUFFLE) },
+            )
             if (app.items.isEmpty()) {
                 LightText(
                     text = "Nothing in the library yet.",

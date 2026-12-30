@@ -143,7 +143,7 @@ internal fun CarCanvasRenderer.drawNavigationControls(app: ProjectedApp) {
                 controlEnabled = enabled; primary = true; icon = ControlIcon.PlayPause; pause = app.playing
             }
             else -> {
-                label = "NEXT"; controlEnabled = enabled; primary = false; icon = ControlIcon.Next; pause = false
+                label = "RECENT"; controlEnabled = enabled; primary = false; icon = ControlIcon.Next; pause = false
             }
         }
         drawControl(
@@ -186,7 +186,7 @@ internal fun CarCanvasRenderer.drawMapControls(app: ProjectedApp) {
                 enabled = app.ready; primary = true; icon = ControlIcon.PlayPause; pause = app.playing
             }
             else -> {
-                label = "NEXT"; enabled = app.ready; primary = false; icon = ControlIcon.Next; pause = false
+                label = "RECENT"; enabled = app.ready; primary = false; icon = ControlIcon.Next; pause = false
             }
         }
         drawControl(

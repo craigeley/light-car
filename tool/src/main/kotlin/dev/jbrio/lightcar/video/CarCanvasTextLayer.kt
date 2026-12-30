@@ -5,6 +5,7 @@ import android.graphics.Paint
 import dev.jbrio.lightcar.DriveUiState
 import dev.jbrio.lightcar.ProjectedApp
 import dev.jbrio.lightcar.ProjectedAppKind
+import dev.jbrio.lightcar.listWindow
 
 /** Calm clock row used by every projected page (no app-name strap). */
 internal fun CarCanvasRenderer.drawHeader() {
@@ -52,9 +53,9 @@ internal fun CarCanvasRenderer.drawLauncher(state: DriveUiState) {
         return
     }
 
-    val visibleCount = minOf(state.apps.size, m.launcherRows)
-    for (index in 0 until visibleCount) {
-        val app = state.apps[index]
+    val window = listWindow(state.apps.size, m.launcherRows, state.listPage)
+    for (index in 0 until window.count) {
+        val app = state.apps[window.first + index]
         val rowTop = m.launcherTop + index * m.launcherRowHeight
         val rowBottom = rowTop + m.launcherRowHeight
         val centerY = rowTop + m.launcherRowHeight / 2f
@@ -83,10 +84,22 @@ internal fun CarCanvasRenderer.drawLauncher(state: DriveUiState) {
 
         drawChevron(m.right - m.unit * 0.012f, centerY, m.unit * 0.018f, Color.rgb(165, 165, 165))
 
-        if (index < visibleCount - 1) {
+        if (index < window.count - 1 || window.more) {
             hairline(rowBottom)
         }
     }
+    if (window.more) drawMoreRow(m.launcherTop + (m.launcherRows - 1) * m.launcherRowHeight, m.launcherRowHeight)
+}
+
+/** Last row of a paged list: tapping it shows the next page. */
+private fun CarCanvasRenderer.drawMoreRow(rowTop: Float, rowHeight: Float) {
+    val centerY = rowTop + rowHeight / 2f
+    paint.typeface = normalTypeface
+    paint.textSize = m.unit * 0.034f
+    paint.color = Color.rgb(178, 178, 178)
+    paint.textAlign = Paint.Align.LEFT
+    canvas.drawText("MORE", m.left, centerY + m.unit * 0.012f, paint)
+    drawChevron(m.right - m.unit * 0.012f, centerY, m.unit * 0.018f, Color.rgb(165, 165, 165))
 }
 
 private fun CarCanvasRenderer.drawEmptyLauncher() {
@@ -113,7 +126,7 @@ private fun CarCanvasRenderer.drawEmptyLauncher() {
 
 internal fun CarCanvasRenderer.drawAppPage(state: DriveUiState, app: ProjectedApp) {
     if (app.kind == ProjectedAppKind.MEDIA && state.showLibrary) {
-        drawLibrary(app)
+        drawLibrary(app, state.listPage)
         drawTransport(app, library = true)
         return
     }
@@ -180,7 +193,7 @@ internal fun CarCanvasRenderer.drawAppPage(state: DriveUiState, app: ProjectedAp
     }
 }
 
-private fun CarCanvasRenderer.drawLibrary(app: ProjectedApp) {
+private fun CarCanvasRenderer.drawLibrary(app: ProjectedApp, listPage: Int) {
     val titleBaseline = m.contentTop + m.contentHeight * 0.20f
     resetPaint()
     drawFittedText("Library", m.left, titleBaseline, m.unit * 0.078f, m.usableWidth)
@@ -191,28 +204,27 @@ private fun CarCanvasRenderer.drawLibrary(app: ProjectedApp) {
     paint.textAlign = Paint.Align.LEFT
     val summary = "$count item" + (if (count == 1) "" else "s")
     canvas.drawText(summary, m.left, titleBaseline + m.unit * 0.055f, paint)
-    if (app.shuffle) {
-        paint.textAlign = Paint.Align.RIGHT
-        canvas.drawText("Shuffle on", m.right, titleBaseline + m.unit * 0.055f, paint)
-        paint.textAlign = Paint.Align.LEFT
-    }
+    paint.textAlign = Paint.Align.RIGHT
+    canvas.drawText(if (app.shuffle) "Shuffle on" else "Shuffle off", m.right, titleBaseline + m.unit * 0.055f, paint)
+    paint.textAlign = Paint.Align.LEFT
 
-    val visibleCount = minOf(app.items.size, m.libraryRows)
-    if (visibleCount == 0) {
+    if (app.items.isEmpty()) {
         paint.typeface = normalTypeface
         paint.textSize = m.unit * 0.036f
         paint.color = Color.rgb(185, 185, 185)
         canvas.drawText("Nothing in the library yet", m.left, m.libraryTop + m.unit * 0.06f, paint)
         return
     }
+    val window = listWindow(app.items.size, m.libraryRows, listPage)
     val textLeft = m.left + m.unit * 0.050f
     val maxTextWidth = (m.right - textLeft).coerceAtLeast(1f)
-    for (index in 0 until visibleCount) {
-        val item = app.items[index]
+    for (index in 0 until window.count) {
+        val itemIndex = window.first + index
+        val item = app.items[itemIndex]
         val rowTop = m.libraryTop + index * m.libraryRowHeight
         val rowBottom = rowTop + m.libraryRowHeight
         val centerY = rowTop + m.libraryRowHeight / 2f
-        val active = index == app.activeItem
+        val active = itemIndex == app.activeItem
         if (active) {
             paint.style = Paint.Style.FILL
             paint.color = Color.rgb(26, 26, 26)
@@ -236,10 +248,11 @@ private fun CarCanvasRenderer.drawLibrary(app: ProjectedApp) {
             paint.color = Color.rgb(168, 168, 168)
             drawEllipsized(item.subtitle, textLeft, centerY + m.unit * 0.035f, maxTextWidth)
         }
-        if (index < visibleCount - 1) {
+        if (index < window.count - 1 || window.more) {
             hairline(rowBottom)
         }
     }
+    if (window.more) drawMoreRow(m.libraryTop + (m.libraryRows - 1) * m.libraryRowHeight, m.libraryRowHeight)
 }
 
 /** [progressY] is the timeline's center, placed just above the transport bar. */

@@ -150,18 +150,21 @@ package (`dev.jbrio.lightcar`), and rejects shared UIDs.
 - **Launcher:** centered clock, `Apps` heading with connection and app count,
   then one row per app with its kind icon, mixed-case name, one-line
   status/now-playing summary and a chevron. Touching a row opens the app.
-  Rows are limited to what fits above the bottom edge.
+  When the apps do not all fit, the last row becomes `MORE`; tapping it shows
+  the next page and the list wraps around.
 - **Media now playing:** title, artist/album, status and a thin progress bar
   with times. Bottom bar: `BACK`, `PREV`, `PLAY/PAUSE`, `NEXT`, `LIBRARY`.
-- **Media library:** `Library` heading, item count (and shuffle state), and
-  up to the visible rows of the item list. Tapping a row sends `play_item`;
-  `PLAYER` returns to now playing.
+- **Media library:** `Library` heading, item count, and `Shuffle on` or
+  `Shuffle off` on the right of the heading. Tapping the right side of the
+  heading sends `shuffle`. Tapping a row sends `play_item` with that item's
+  index. Long lists page with a `MORE` row. `PLAYER` returns to now playing.
 - **Navigation map:** full-bleed app map frame with a top scrim carrying the
   clock, turn glyph, instruction and detail line, map attribution, a
   speed/limit pill on the bottom-right and minus/plus zoom buttons mirroring
   it on the bottom-left. The zoom buttons send the existing `map_scale`
-  command around the visible map center. Bottom bar: `BACK`, `SEARCH`,
-  `START/STOP` (`toggle`), `NEXT` (`next`). While no frame is available the
+  command around the visible map center. A `locate` button above the zoom
+  buttons sends `map_locate`. Bottom bar: `BACK`, `SEARCH`, `START/STOP`
+  (`toggle`), `RECENT` (`next`, the next recent destination). While no frame is available the
   centre shows `Starting map…` / `Waiting for the map…` or the app's error.
 - **Navigation search:** query field with a caret and a QWERTY keyboard
   (number row `1-0`, `QWERTYUIOP`, centred `ASDFGHJKL`, and `ZXCVBNM` flanked

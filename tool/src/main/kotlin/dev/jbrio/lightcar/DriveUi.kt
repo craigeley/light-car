@@ -152,6 +152,8 @@ data class DriveUiState(
     val navPage: NavPage = NavPage.Map,
     /** Query typed on the projected address keyboard. */
     val navQuery: String = "",
+    /** Page of the launcher or library list when it is longer than the screen; wraps around. */
+    val listPage: Int = 0,
 ) {
     val openedApp: ProjectedApp?
         get() = selectedApp?.let { id -> apps.firstOrNull { it.packageName == id } }
@@ -194,7 +196,6 @@ data class ProjectedMetrics(
     val usableWidth: Float get() = (right - left).coerceAtLeast(1f)
     val launcherRows: Int
         get() = (((bottom - launcherTop) / launcherRowHeight).toInt()).coerceAtLeast(1)
-    fun launcherVisible(apps: List<ProjectedApp>): List<ProjectedApp> = apps.take(launcherRows)
     val libraryRows: Int
         get() = (((tabTop - libraryTop) / libraryRowHeight).toInt()).coerceAtLeast(1)
 }
@@ -237,6 +238,8 @@ sealed interface CarUiAction {
     data object BackToApps : CarUiAction
     data class Command(val command: String, val itemIndex: Int = -1) : CarUiAction
     data object ToggleLibrary : CarUiAction
+    data object ToggleShuffle : CarUiAction
+    data object NextListPage : CarUiAction
 
     // Projected navigation app pages.
     data object NavOpenSearch : CarUiAction
@@ -247,6 +250,18 @@ sealed interface CarUiAction {
     data object NavResultsEdit : CarUiAction
     data class NavSelectResult(val index: Int) : CarUiAction
     data class NavMapZoom(val zoom: MapZoom) : CarUiAction
+    data object NavLocate : CarUiAction
+}
+
+/** The slice of a list that fits on screen. When the list overflows, its last row becomes a MORE row. */
+data class ListWindow(val first: Int, val count: Int, val more: Boolean)
+
+fun listWindow(total: Int, rows: Int, page: Int): ListWindow {
+    if (total <= rows) return ListWindow(first = 0, count = total, more = false)
+    val size = (rows - 1).coerceAtLeast(1)
+    val pages = (total + size - 1) / size
+    val first = page.mod(pages) * size
+    return ListWindow(first, minOf(size, total - first), more = true)
 }
 
 /**
@@ -294,6 +309,16 @@ object MapZoomControls {
         val top = m.tabTop - margin - height
         return MapZoomButton(left, top, left + width, top + height)
     }
+
+    /** Recenter button stacked above the zoom-out button, same size and left edge. */
+    fun locate(m: ProjectedMetrics): MapZoomButton {
+        val out = button(MapZoom.Out, m)
+        val height = out.bottom - out.top
+        val top = out.top - m.unit * GAP_UNITS - height
+        return MapZoomButton(out.left, top, out.right, top + height)
+    }
+
+    fun hitLocate(x: Float, y: Float, m: ProjectedMetrics): Boolean = locate(m).contains(x, y)
 
     fun hit(x: Float, y: Float, m: ProjectedMetrics): MapZoom? =
         MapZoom.entries.firstOrNull { button(it, m).contains(x, y) }
@@ -383,27 +408,39 @@ object DriveInput {
         if (fx < 0f || fx > 1f || fy < 0f || fy > 1f) return null
         val metrics = projectionMetrics(layout)
         val selected = state.openedApp
-        if (selected == null) {
-            val yf = y.toFloat()
-            val xf = x.toFloat()
-            if (yf < metrics.launcherTop || xf < metrics.left || xf > metrics.right) return null
-            val index = ((yf - metrics.launcherTop) / metrics.launcherRowHeight).toInt()
-            return metrics.launcherVisible(state.apps).getOrNull(index)
-                ?.let { CarUiAction.OpenApp(it.packageName) }
-        }
         val yf = y.toFloat()
+        val xf = x.toFloat()
+        if (selected == null) {
+            if (yf < metrics.launcherTop || xf < metrics.left || xf > metrics.right) return null
+            val row = ((yf - metrics.launcherTop) / metrics.launcherRowHeight).toInt()
+            val window = listWindow(state.apps.size, metrics.launcherRows, state.listPage)
+            return when {
+                window.more && row == metrics.launcherRows - 1 -> CarUiAction.NextListPage
+                row in 0 until window.count -> CarUiAction.OpenApp(state.apps[window.first + row].packageName)
+                else -> null
+            }
+        }
         if (selected.kind == ProjectedAppKind.NAVIGATION) {
-            return navActionForTouch(x.toFloat(), yf, metrics, state, selected)
+            return navActionForTouch(xf, yf, metrics, state, selected)
         }
         if (selected.kind != ProjectedAppKind.MEDIA) {
             if (yf < metrics.tabTop || yf > metrics.tabBottom) return null
             return CarUiAction.BackToApps
         }
         if (state.showLibrary && yf < metrics.tabTop) {
-            if (yf < metrics.libraryTop || x.toFloat() < metrics.left || x.toFloat() > metrics.right) return null
+            if (yf < metrics.libraryTop) {
+                // The library header's right side toggles shuffle.
+                val rightHalf = xf > metrics.left + metrics.usableWidth / 2f
+                return if (yf >= metrics.contentTop && rightHalf) CarUiAction.ToggleShuffle else null
+            }
+            if (xf < metrics.left || xf > metrics.right) return null
             val row = ((yf - metrics.libraryTop) / metrics.libraryRowHeight).toInt()
-            if (row !in 0 until minOf(selected.items.size, metrics.libraryRows)) return null
-            return CarUiAction.Command(LightCarProtocol.CMD_PLAY_ITEM, row)
+            val window = listWindow(selected.items.size, metrics.libraryRows, state.listPage)
+            return when {
+                window.more && row == metrics.libraryRows - 1 -> CarUiAction.NextListPage
+                row in 0 until window.count -> CarUiAction.Command(LightCarProtocol.CMD_PLAY_ITEM, window.first + row)
+                else -> null
+            }
         }
         if (yf < metrics.tabTop || yf > metrics.tabBottom) return null
         val zone = ((x.toFloat() - metrics.left) / metrics.tabWidth).toInt()
@@ -419,7 +456,7 @@ object DriveInput {
 
     /**
      * Navigation app pages share the bottom bar:
-     * - Map: BACK, SEARCH, START/STOP (toggle), NEXT
+     * - Map: BACK, SEARCH, START/STOP (toggle), RECENT
      * - Search: CANCEL, SPACE, SEARCH; letters, numbers, hyphen and delete on the key grid
      * - Results: any bottom tap returns to the keyboard; tapping a row selects it
      */
@@ -436,6 +473,7 @@ object DriveInput {
         return when (state.navPage) {
             NavPage.Map -> {
                 if (!inBar) {
+                    if (MapZoomControls.hitLocate(xf, yf, m)) return CarUiAction.NavLocate
                     return MapZoomControls.hit(xf, yf, m)?.let { CarUiAction.NavMapZoom(it) }
                 }
                 when (zone4()) {

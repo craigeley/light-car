@@ -113,7 +113,13 @@ to open it.
 - **Music and podcast apps:** use **BACK**, **PREV**, **PLAY/PAUSE**,
   **NEXT**, and **LIBRARY**. Tap an item in the library to play it.
 - **Navigation apps:** use the map, **SEARCH** to type a destination, and the
-  **START/STOP** button to start or stop guidance.
+  **START/STOP** button to start or stop guidance. **RECENT** goes to your
+  recent destinations. The buttons at the bottom-left zoom the map in and out,
+  and the button above them re-centres it on your location.
+- **Long lists:** when apps or library items do not fit on one screen, tap
+  **MORE** at the bottom of the list to see the next page.
+- **Shuffle:** in a music library, tap the right side of the heading to turn
+  shuffle on or off.
 - Many steering-wheel buttons also work for play/pause and skipping tracks.
 
 ## Use the phone screen

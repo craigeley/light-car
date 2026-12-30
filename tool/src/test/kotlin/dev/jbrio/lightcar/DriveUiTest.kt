@@ -385,4 +385,67 @@ class DriveUiTest {
         assertEquals(DriveApp.Phone, DriveInput.appForButton(0x13, true, DriveApp.Home))
         assertEquals(null, DriveInput.appForButton(0x14, false, DriveApp.Home))
     }
+
+    @Test
+    fun `paged lists reach every item`() {
+        val seen = (0 until 4).flatMap { page ->
+            val window = listWindow(total = 10, rows = 4, page = page)
+            (window.first until window.first + window.count).toList()
+        }
+        assertEquals((0 until 10).toList(), seen)
+        assertEquals(ListWindow(first = 0, count = 4, more = false), listWindow(total = 4, rows = 4, page = 3))
+    }
+
+    @Test
+    fun `long launcher shows a MORE row that pages to the next apps`() {
+        val layout = dev.jbrio.lightcar.car.ProjectionLayout.full(1280, 720)
+        val apps = (0 until 12).map { ProjectedApp(packageName = "app.$it", label = "App $it") }
+        val m = projectionMetrics(layout)
+        val x = (m.left + 10f).toInt()
+        val firstRowY = (m.launcherTop + m.launcherRowHeight * 0.5f).toInt()
+        val moreRowY = (m.launcherTop + m.launcherRowHeight * (m.launcherRows - 0.5f)).toInt()
+        val state = DriveUiState(apps = apps)
+        assertEquals(CarUiAction.OpenApp("app.0"), DriveInput.actionForTouch(x, firstRowY, layout, state))
+        assertEquals(CarUiAction.NextListPage, DriveInput.actionForTouch(x, moreRowY, layout, state))
+        assertEquals(
+            CarUiAction.OpenApp("app.${m.launcherRows - 1}"),
+            DriveInput.actionForTouch(x, firstRowY, layout, state.copy(listPage = 1)),
+        )
+    }
+
+    @Test
+    fun `library header right side toggles shuffle and rows play absolute items`() {
+        val layout = dev.jbrio.lightcar.car.ProjectionLayout.full(1280, 720)
+        val items = (0 until 12).map { ProjectedItem("id-$it", "Track $it") }
+        val app = ProjectedApp(packageName = "dev.jbrio.amp", label = "Amp", kind = ProjectedAppKind.MEDIA, items = items)
+        val state = DriveUiState(apps = listOf(app), selectedApp = app.packageName, showLibrary = true, listPage = 1)
+        val m = projectionMetrics(layout)
+        val headerY = ((m.contentTop + m.libraryTop) / 2f).toInt()
+        assertEquals(
+            CarUiAction.ToggleShuffle,
+            DriveInput.actionForTouch((m.right - m.unit * 0.01f).toInt(), headerY, layout, state),
+        )
+        val firstRowY = (m.libraryTop + m.libraryRowHeight * 0.5f).toInt()
+        val x = (m.left + 10f).toInt()
+        assertEquals(
+            CarUiAction.Command(com.thelightphone.sdk.car.LightCarProtocol.CMD_PLAY_ITEM, listWindow(12, m.libraryRows, 1).first),
+            DriveInput.actionForTouch(x, firstRowY, layout, state),
+        )
+    }
+
+    @Test
+    fun `projected map locate button sits above zoom out and triggers locate`() {
+        val layout = dev.jbrio.lightcar.car.ProjectionLayout.full(1280, 720)
+        val nav = ProjectedApp(packageName = "dev.jbrio.lightmaps", label = "Maps", kind = ProjectedAppKind.NAVIGATION, ready = true)
+        val state = DriveUiState(apps = listOf(nav), selectedApp = nav.packageName)
+        val m = projectionMetrics(layout)
+        val locate = MapZoomControls.locate(m)
+        val out = MapZoomControls.button(MapZoom.Out, m)
+        assertTrue(locate.bottom < out.top)
+        assertEquals(out.left, locate.left, 0.01f)
+        assertEquals(
+            CarUiAction.NavLocate,
+            DriveInput.actionForTouch(locate.centerX.toInt(), locate.centerY.toInt(), layout, state),
+        )
+    }
 }

@@ -136,6 +136,13 @@ See [Integrating an app with Light Car](docs/INTEGRATING_LIGHT_CAR_APPS.md)
 for the developer guide and [Light Car app protocol v1](docs/LIGHT_CAR_APP_PROTOCOL.md)
 for the wire contract.
 
+## Phones not running LightOS
+
+This fork reads the microphone permission from Android and falls back to
+Android's own permission dialog when LightOS is missing or refuses, so car
+audio also works on a Light Phone running plain Android. Text entry uses the
+keyboard selected in Android settings.
+
 ## Known limitations
 
 Light Car has been tested on a Light Phone III with a Volkswagen MIB3 head unit

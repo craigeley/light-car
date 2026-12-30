@@ -34,12 +34,10 @@ import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.audio.DefaultLightAudio
 import com.thelightphone.sdk.audio.LightAudio
-import com.thelightphone.sdk.checkPermission
+import com.thelightphone.sdk.hasAndroidPermission
 import com.thelightphone.sdk.rememberPermissionRequestLauncher
 import com.thelightphone.sdk.rememberProjectionAudioLauncher
-import com.thelightphone.sdk.shared.LightServiceMethod
 import com.thelightphone.sdk.stopProjectionAudioCapture
-import com.thelightphone.sdk.shared.getOrNull
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightIcon
 import com.thelightphone.sdk.ui.LightIconConfiguration
@@ -116,16 +114,14 @@ class DriveScreen(private val sealed: SealedLightActivity) :
             if (CarSessionController.state.value !is CarSessionState.Projecting) {
                 return@ensureCarAudio
             }
-            var granted = checkPermission(Manifest.permission.RECORD_AUDIO)
-                .getOrNull()?.permissionResult == LightServiceMethod.GetPermission.Result.Granted
+            var granted = lightContext.hasAndroidPermission(Manifest.permission.RECORD_AUDIO)
             if (!granted) {
                 audioPermissionLauncher?.launch()
                 var attempts = 0
                 while (!granted && attempts < 15) {
                     delay(1_000)
                     attempts++
-                    granted = checkPermission(Manifest.permission.RECORD_AUDIO)
-                        .getOrNull()?.permissionResult == LightServiceMethod.GetPermission.Result.Granted
+                    granted = lightContext.hasAndroidPermission(Manifest.permission.RECORD_AUDIO)
                 }
             }
             // Permission or consent may have been answered after the session ended.

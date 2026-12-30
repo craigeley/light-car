@@ -36,8 +36,8 @@ class HeadUnitTouchMapperTest {
         val mapper = HeadUnitTouchMapper(1354, 666, layout)
         assertEquals(283 to 207, mapper.map(0, 0))
         assertEquals(1636 to 872, mapper.map(1353, 665))
-        // A tap on the AMP row in the visible area opens Amp.
-        val (x, y) = mapper.map(300, 293)
+        // A tap on the Amp tile in the visible area opens Amp.
+        val (x, y) = mapper.map(100, 280)
         val state = DriveUiState(apps = listOf(amp))
         assertEquals(CarUiAction.OpenApp(amp.packageName), DriveInput.actionForTouch(x, y, layout, state))
     }
@@ -45,9 +45,9 @@ class HeadUnitTouchMapperTest {
     @Test
     fun `panel larger than the visible area is scaled into it`() {
         val mapper = HeadUnitTouchMapper(1920, 1080, layout)
-        // Panel tap corresponding to visible-area (300, 293).
-        val rawX = (300f * 1920f / 1354f).toInt()
-        val rawY = (293f * 1080f / 666f).toInt()
+        // Panel tap corresponding to visible-area (100, 280).
+        val rawX = (100f * 1920f / 1354f).toInt()
+        val rawY = (280f * 1080f / 666f).toInt()
         val (x, y) = mapper.map(rawX, rawY)
         val state = DriveUiState(apps = listOf(amp))
         assertEquals(CarUiAction.OpenApp(amp.packageName), DriveInput.actionForTouch(x, y, layout, state))

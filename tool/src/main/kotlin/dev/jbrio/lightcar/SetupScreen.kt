@@ -64,7 +64,7 @@ class SetupScreen(sealedActivity: SealedLightActivity) : SimpleLightScreen<Setup
         AutoConnectOnUsbAttachEffect(lightContext) { finish(SetupNext.Drive) }
 
         val appsDetail = when {
-            drive.apps.isEmpty() -> "Install Amp or another compatible app"
+            drive.apps.isEmpty() -> "Install Amp or another compatible tool"
             else -> drive.apps.joinToString(", ") { it.label }
         }
         val connectionDetail = when {
@@ -111,7 +111,7 @@ class SetupScreen(sealedActivity: SealedLightActivity) : SimpleLightScreen<Setup
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(top = 1.5f.verticalGridUnitsAsDp()),
                 ) {
-                    LightIcon(icon = LightIcons.WIFI, size = 4f, contentDescription = null)
+                    LightIcon(icon = LightIcons.LIGHT_LOGO, size = 4f, contentDescription = null)
                     Column(modifier = Modifier.padding(start = 1f.gridUnitsAsDp())) {
                         LightText(text = "Light Car", variant = LightTextVariant.Heading)
                         LightText(
@@ -125,7 +125,7 @@ class SetupScreen(sealedActivity: SealedLightActivity) : SimpleLightScreen<Setup
                 Spacer(modifier = Modifier.height(1.5f.verticalGridUnitsAsDp()))
                 LightRule()
 
-                SetupRow(LightIcons.LIST, "Apps", appsDetail)
+                SetupRow(LightIcons.LARGE_LIST, "Tools", appsDetail)
                 SetupRow(LightIcons.WIFI, "Connection", connectionDetail)
                 SetupRow(LightIcons.SPEAKER, "Audio", audioDetail)
             }

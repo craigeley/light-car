@@ -52,7 +52,7 @@ class AboutScreen(sealedActivity: SealedLightActivity) :
                     }
                 }
 
-                AboutRow("Apps", "Shows installed Light tools that support the Light Car app protocol.")
+                AboutRow("Tools", "Shows installed Light tools that support the Light Car app protocol.")
                 AboutRow("Audio", "Media plays through the car. The phone stays muted while projecting.")
                 AboutRow("Screen", "Light Car draws its own screen. Other phone apps are not mirrored.")
                 AboutRow("Link", "USB or Wi-Fi (TCP 5277), with TLS, H.264 video and PCM audio.")

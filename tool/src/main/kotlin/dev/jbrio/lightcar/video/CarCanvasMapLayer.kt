@@ -8,7 +8,6 @@ import android.graphics.Paint
 import android.graphics.Shader
 import dev.jbrio.lightcar.DriveUiState
 import dev.jbrio.lightcar.MapZoom
-import dev.jbrio.lightcar.MapZoomButton
 import dev.jbrio.lightcar.MapZoomControls
 import dev.jbrio.lightcar.NavKey
 import dev.jbrio.lightcar.NavLayout
@@ -24,11 +23,11 @@ private val guidanceWords = arrayOf(
 private const val MIN_VISIBLE_SPEED_MPS = 2.0f
 
 private val scrimColors = intArrayOf(
-    Color.argb(248, 0, 0, 0),
-    Color.argb(228, 0, 0, 0),
+    Color.argb(255, 0, 0, 0),
+    Color.argb(250, 0, 0, 0),
     Color.argb(0, 0, 0, 0),
 )
-private val scrimStops = floatArrayOf(0f, 0.72f, 1f)
+private val scrimStops = floatArrayOf(0f, 0.85f, 1f)
 
 private fun CarCanvasRenderer.clearMapBitmap() {
     cache.mapBitmap?.recycle()
@@ -62,7 +61,7 @@ private fun CarCanvasRenderer.mapBitmapFor(app: ProjectedApp): Bitmap? {
     val bytes = app.mapImage
     // A stopped, reset or not-yet-ready app must not leave its last map
     // frame frozen on the car screen.
-    if (!app.ready || app.mapRevision <= 0 || bytes == null || bytes.isEmpty()) {
+    if (!app.hasMapFrame || bytes == null) {
         clearMapBitmap()
         return null
     }
@@ -133,7 +132,7 @@ internal fun CarCanvasRenderer.drawNavMap(state: DriveUiState, app: ProjectedApp
     val detailBaseline = lastTitleBaseline + m.unit * 0.052f
     val metaStep = m.unit * 0.046f
     val infoBand = ((if (metaLines.isNotEmpty()) detailBaseline + (metaLines.size - 1) * metaStep else lastTitleBaseline) +
-        m.unit * 0.042f - mapTop).coerceAtMost(m.contentHeight * 0.40f)
+        m.unit * 0.070f - mapTop).coerceAtMost(m.contentHeight * 0.40f)
 
     if (infoBand > 0f) {
         paint.style = Paint.Style.FILL
@@ -204,20 +203,32 @@ internal fun CarCanvasRenderer.drawNavMap(state: DriveUiState, app: ProjectedApp
         paint.textAlign = Paint.Align.LEFT
     }
 
-    // Required map attribution stays visible over the last map row.
+    // Attribution is only needed while a map frame is actually on screen.
+    if (image != null) drawMapAttribution()
+
+    drawSpeedPill(app)
+
+    // No map frame means nothing to zoom, recenter or attribute yet.
+    if (image != null) drawMapControlStack()
+
+    drawMapControls(app)
+}
+
+private fun CarCanvasRenderer.drawMapAttribution() {
     paint.typeface = normalTypeface
     paint.textSize = m.unit * 0.021f
     paint.style = Paint.Style.FILL
     paint.shader = null
     val attributionTop = "\u00A9 OpenStreetMap contributors"
     val attributionBottom = "Organic Maps"
-    val attributionBaseline = m.tabTop - m.unit * 0.054f
+    val top = MapZoomControls.attributionTop(m)
+    val attributionBaseline = top + m.unit * 0.024f
     val attributionLineGap = m.unit * 0.030f
     val attrWidth = maxOf(paint.measureText(attributionTop), paint.measureText(attributionBottom))
     paint.color = Color.argb(170, 0, 0, 0)
     canvas.drawRect(
         m.left,
-        attributionBaseline - m.unit * 0.024f,
+        top,
         m.left + attrWidth + m.unit * 0.026f,
         attributionBaseline + attributionLineGap + m.unit * 0.012f,
         paint,
@@ -226,12 +237,6 @@ internal fun CarCanvasRenderer.drawNavMap(state: DriveUiState, app: ProjectedApp
     paint.textAlign = Paint.Align.LEFT
     canvas.drawText(attributionTop, m.left + m.unit * 0.012f, attributionBaseline, paint)
     canvas.drawText(attributionBottom, m.left + m.unit * 0.012f, attributionBaseline + attributionLineGap, paint)
-
-    drawSpeedPill(app)
-
-    drawMapZoomControls()
-
-    drawMapControls(app)
 }
 
 private fun CarCanvasRenderer.looksLikeGuidance(title: String): Boolean =
@@ -246,41 +251,41 @@ private fun CarCanvasRenderer.drawGuidanceGlyph(maneuver: String, title: String,
  * modelled on CoMaps' Android Auto SurfaceCallback speed pill. Hidden when
  * stationary and without a known limit, like CoMaps' 2 m/s threshold.
  */
-private fun CarCanvasRenderer.drawMapZoomControls() {
-    val radius = m.unit * 0.030f
-    val borderWidth = maxOf(1.5f, m.unit * 0.0025f)
-    val glyphHalf = m.unit * 0.025f
-    val glyphWidth = maxOf(2.2f, m.unit * 0.006f)
-    for (zoom in MapZoom.entries) {
-        val button = MapZoomControls.button(zoom, m)
-        drawMapButtonFrame(button, radius, borderWidth)
-        paint.style = Paint.Style.STROKE
-        paint.strokeCap = Paint.Cap.ROUND
-        paint.strokeWidth = glyphWidth
-        paint.color = Color.WHITE
-        val cx = button.centerX
-        val cy = button.centerY
-        canvas.drawLine(cx - glyphHalf, cy, cx + glyphHalf, cy, paint)
-        if (zoom == MapZoom.In) {
-            canvas.drawLine(cx, cy - glyphHalf, cx, cy + glyphHalf, paint)
-        }
-    }
+private fun CarCanvasRenderer.drawMapControlStack() {
+    val box = MapZoomControls.container(m)
     val locate = MapZoomControls.locate(m)
-    drawMapButtonFrame(locate, radius, borderWidth)
-    drawIcon(R.drawable.ic_proj_locate, locate.centerX, locate.centerY, glyphHalf * 1.2f, Color.WHITE)
-    paint.style = Paint.Style.FILL
-    paint.strokeCap = Paint.Cap.BUTT
-}
+    val zoomIn = MapZoomControls.button(MapZoom.In, m)
+    val zoomOut = MapZoomControls.button(MapZoom.Out, m)
+    val radius = m.unit * 0.026f
+    val borderWidth = maxOf(1.5f, m.unit * 0.0025f)
 
-private fun CarCanvasRenderer.drawMapButtonFrame(button: MapZoomButton, radius: Float, borderWidth: Float) {
-    cache.workRect.set(button.left, button.top, button.right, button.bottom)
+    cache.workRect.set(box.left, box.top, box.right, box.bottom)
     paint.style = Paint.Style.FILL
-    paint.color = Color.argb(215, 18, 18, 18)
+    paint.color = Color.argb(225, 18, 18, 18)
     canvas.drawRoundRect(cache.workRect, radius, radius, paint)
     paint.style = Paint.Style.STROKE
     paint.strokeWidth = borderWidth
     paint.color = Color.argb(170, 235, 235, 235)
     canvas.drawRoundRect(cache.workRect, radius, radius, paint)
+
+    // Subtle dividers keep the three targets visually separate inside one pill.
+    paint.strokeWidth = maxOf(1f, m.unit * 0.0018f)
+    paint.color = Color.argb(105, 235, 235, 235)
+    val inset = m.unit * 0.018f
+    canvas.drawLine(box.left + inset, locate.bottom, box.right - inset, locate.bottom, paint)
+    canvas.drawLine(box.left + inset, zoomIn.bottom, box.right - inset, zoomIn.bottom, paint)
+
+    val glyphHalf = m.unit * 0.020f
+    paint.strokeCap = Paint.Cap.ROUND
+    paint.strokeWidth = maxOf(2.2f, m.unit * 0.0055f)
+    paint.color = Color.WHITE
+    canvas.drawLine(zoomIn.centerX - glyphHalf, zoomIn.centerY, zoomIn.centerX + glyphHalf, zoomIn.centerY, paint)
+    canvas.drawLine(zoomIn.centerX, zoomIn.centerY - glyphHalf, zoomIn.centerX, zoomIn.centerY + glyphHalf, paint)
+    canvas.drawLine(zoomOut.centerX - glyphHalf, zoomOut.centerY, zoomOut.centerX + glyphHalf, zoomOut.centerY, paint)
+    drawIcon(R.drawable.ic_proj_locate, locate.centerX, locate.centerY, m.unit * 0.026f, Color.WHITE)
+
+    paint.style = Paint.Style.FILL
+    paint.strokeCap = Paint.Cap.BUTT
 }
 
 private fun CarCanvasRenderer.drawSpeedPill(app: ProjectedApp) {

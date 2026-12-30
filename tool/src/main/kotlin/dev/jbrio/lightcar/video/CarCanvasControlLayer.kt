@@ -7,7 +7,7 @@ import dev.jbrio.lightcar.ProjectedAppKind
 import dev.jbrio.lightcar.R
 import java.util.Locale
 
-private enum class ControlIcon { Back, Previous, PlayPause, Next, Library, MusicNote, Search, Space }
+private enum class ControlIcon { Back, Previous, PlayPause, Next, Recent, Library, MusicNote, Search, Space }
 
 private fun CarCanvasRenderer.drawBarBackdrop() {
     val top = m.tabTop - m.unit * 0.012f
@@ -59,6 +59,7 @@ private fun CarCanvasRenderer.drawControl(
         ControlIcon.Previous -> drawPrevIcon(centerX, iconCy, iconRadius, iconColor)
         ControlIcon.PlayPause -> drawPlayPauseIcon(centerX, iconCy, iconRadius, iconColor, pause)
         ControlIcon.Next -> drawNextIcon(centerX, iconCy, iconRadius, iconColor)
+        ControlIcon.Recent -> drawRecentIcon(centerX, iconCy, iconRadius, iconColor)
         ControlIcon.Library -> drawListIcon(centerX, iconCy, iconRadius * 0.75f, iconColor)
         ControlIcon.MusicNote -> drawMusicNote(centerX, iconCy, iconRadius * 0.8f, iconColor)
         ControlIcon.Search -> drawSearchIcon(centerX, iconCy, iconRadius, iconColor)
@@ -143,7 +144,7 @@ internal fun CarCanvasRenderer.drawNavigationControls(app: ProjectedApp) {
                 controlEnabled = enabled; primary = true; icon = ControlIcon.PlayPause; pause = app.playing
             }
             else -> {
-                label = "RECENT"; controlEnabled = enabled; primary = false; icon = ControlIcon.Next; pause = false
+                label = "RECENT"; controlEnabled = enabled; primary = false; icon = ControlIcon.Recent; pause = false
             }
         }
         drawControl(
@@ -186,7 +187,7 @@ internal fun CarCanvasRenderer.drawMapControls(app: ProjectedApp) {
                 enabled = app.ready; primary = true; icon = ControlIcon.PlayPause; pause = app.playing
             }
             else -> {
-                label = "RECENT"; enabled = app.ready; primary = false; icon = ControlIcon.Next; pause = false
+                label = "RECENT"; enabled = app.ready; primary = false; icon = ControlIcon.Recent; pause = false
             }
         }
         drawControl(
@@ -277,11 +278,12 @@ internal fun CarCanvasRenderer.drawLauncherIcon(app: ProjectedApp, cx: Float, cy
         "audiobook", "audiobooks", "book", "books" -> R.drawable.ic_proj_audiobook
         "music", "note" -> R.drawable.ic_proj_music
         "map", "maps", "navigation" -> R.drawable.ic_proj_map
-        "app", "tool", "list", "other" -> R.drawable.ic_proj_list
+        "list" -> R.drawable.ic_proj_list
+        "app", "tool", "other" -> R.drawable.ic_proj_app
         else -> when (app.kind) {
             ProjectedAppKind.MEDIA -> R.drawable.ic_proj_music
             ProjectedAppKind.NAVIGATION -> R.drawable.ic_proj_map
-            ProjectedAppKind.OTHER -> R.drawable.ic_proj_list
+            ProjectedAppKind.OTHER -> R.drawable.ic_proj_app
         }
     }
     drawIcon(resId, cx, cy, r * 1.05f, color)
@@ -301,6 +303,10 @@ private fun CarCanvasRenderer.drawPrevIcon(cx: Float, cy: Float, r: Float, color
 
 private fun CarCanvasRenderer.drawNextIcon(cx: Float, cy: Float, r: Float, color: Int) {
     drawIcon(R.drawable.ic_proj_next, cx, cy, r * 1.05f, color)
+}
+
+private fun CarCanvasRenderer.drawRecentIcon(cx: Float, cy: Float, r: Float, color: Int) {
+    drawIcon(R.drawable.ic_proj_recent, cx, cy, r * 1.05f, color)
 }
 
 internal fun CarCanvasRenderer.drawPlayPauseIcon(cx: Float, cy: Float, r: Float, color: Int, pause: Boolean) {

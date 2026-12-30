@@ -22,7 +22,7 @@ class SettingsScreen(sealedActivity: SealedLightActivity) : SimpleLightScreen<Un
             LightScreenScaffold("SETTINGS", onBack = { goBack() }) {
                 LightMenuRow(
                     title = "Setup",
-                    icon = LightIcons.LIST,
+                    icon = LightIcons.SETTINGS,
                     onClick = {
                         navigateTo(::SetupScreen) { next ->
                             when (next) {
@@ -36,12 +36,12 @@ class SettingsScreen(sealedActivity: SealedLightActivity) : SimpleLightScreen<Un
                 )
                 LightMenuRow(
                     title = "Connection log",
-                    icon = LightIcons.LIST,
+                    icon = LightIcons.LARGE_LIST,
                     onClick = { navigateTo(::LogScreen) },
                 )
                 LightMenuRow(
                     title = "Certificate",
-                    icon = LightIcons.SETTINGS,
+                    icon = LightIcons.STAR,
                     detail = PhoneCertificate.label(lightContext.filesDir),
                     onClick = { navigateTo(::CertificateScreen) },
                 )

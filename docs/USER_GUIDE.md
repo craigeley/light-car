@@ -32,7 +32,7 @@ Light Car.
 The first time you open Light Car, a short **Setup** screen appears. It shows
 three things:
 
-- **Apps**: which compatible apps Light Car found.
+- **Tools**: which compatible tools Light Car found.
 - **Connection**: whether you are connected to a car.
 - **Audio**: whether car audio is on.
 
@@ -107,19 +107,20 @@ to use the car's hands-free audio instead.
 
 ## Use the car screen
 
-The car screen shows a simple launcher with your compatible apps. Tap an app
-to open it.
+The car screen shows a simple Tools dashboard with your compatible tools as
+circular icons, five across. Tap a tool to open it. If you have more than fit
+on a page, tap **MORE** at the end of the row.
 
 - **Music and podcast apps:** use **BACK**, **PREV**, **PLAY/PAUSE**,
   **NEXT**, and **LIBRARY**. Tap an item in the library to play it.
 - **Navigation apps:** use the map, **SEARCH** to type a destination, and the
-  **START/STOP** button to start or stop guidance. **RECENT** goes to your
-  recent destinations. The buttons at the bottom-left zoom the map in and out,
-  and the button above them re-centres it on your location.
+  **START/STOP** button to start or stop guidance. **RECENT** (the clock
+  icon) goes to your recent destinations. The stacked buttons at the
+  bottom-left re-centre the map and zoom it in and out.
 - **Long lists:** when apps or library items do not fit on one screen, tap
   **MORE** at the bottom of the list to see the next page.
-- **Shuffle:** in a music library, tap the right side of the heading to turn
-  shuffle on or off.
+- **Shuffle:** in a music library, tap the right side of the heading (the
+  shuffle icon and label) to turn shuffle on or off.
 - Many steering-wheel buttons also work for play/pause and skipping tracks.
 
 ## Use the phone screen

@@ -72,6 +72,10 @@ data class ProjectedApp(
 ) {
     val displayTitle: String get() = title.ifBlank { label }
 
+    /** True once a decodable map frame is available for the projected map page. */
+    val hasMapFrame: Boolean
+        get() = ready && mapRevision > 0 && mapImage?.isNotEmpty() == true
+
     /** Secondary facts drawn as separate lines under the title, without joined separators. */
     val metaLines: List<String>
         get() {
@@ -186,7 +190,8 @@ data class ProjectedMetrics(
     val top: Float,
     val bottom: Float,
     val launcherTop: Float,
-    val launcherRowHeight: Float,
+    val launcherCellWidth: Float,
+    val launcherCellHeight: Float,
     val libraryTop: Float,
     val libraryRowHeight: Float,
     val tabTop: Float,
@@ -194,10 +199,16 @@ data class ProjectedMetrics(
     val tabWidth: Float,
 ) {
     val usableWidth: Float get() = (right - left).coerceAtLeast(1f)
-    val launcherRows: Int
-        get() = (((bottom - launcherTop) / launcherRowHeight).toInt()).coerceAtLeast(1)
+    val launcherColumns: Int get() = LAUNCHER_COLUMNS
+    val launcherRows: Int get() = LAUNCHER_ROWS
+    val launcherSlots: Int get() = launcherColumns * launcherRows
     val libraryRows: Int
         get() = (((tabTop - libraryTop) / libraryRowHeight).toInt()).coerceAtLeast(1)
+
+    companion object {
+        const val LAUNCHER_COLUMNS = 5
+        const val LAUNCHER_ROWS = 2
+    }
 }
 
 fun projectionMetrics(layout: ProjectionLayout): ProjectedMetrics {
@@ -212,6 +223,8 @@ fun projectionMetrics(layout: ProjectionLayout): ProjectedMetrics {
     val top = contentTop + padding
     val bottom = contentTop + contentHeight - padding
     val tabHeight = unit * 0.135f
+    val tabTop = bottom - tabHeight
+    val launcherTop = contentTop + contentHeight * 0.33f
     return ProjectedMetrics(
         contentLeft = contentLeft,
         contentTop = contentTop,
@@ -223,11 +236,12 @@ fun projectionMetrics(layout: ProjectionLayout): ProjectedMetrics {
         right = right,
         top = top,
         bottom = bottom,
-        launcherTop = contentTop + contentHeight * 0.30f,
-        launcherRowHeight = unit * 0.155f,
+        launcherTop = launcherTop,
+        launcherCellWidth = ((right - left).coerceAtLeast(1f)) / ProjectedMetrics.LAUNCHER_COLUMNS,
+        launcherCellHeight = ((bottom - unit * 0.030f - launcherTop).coerceAtLeast(1f)) / ProjectedMetrics.LAUNCHER_ROWS,
         libraryTop = contentTop + contentHeight * 0.30f,
         libraryRowHeight = unit * 0.100f,
-        tabTop = bottom - tabHeight,
+        tabTop = tabTop,
         tabBottom = bottom,
         tabWidth = ((right - left).coerceAtLeast(1f)) / 5f,
     )
@@ -291,32 +305,42 @@ data class MapZoomButton(
 }
 
 /**
- * Shared geometry for the projected map's plus/minus controls. They sit in the
- * map's bottom-left corner, mirroring the speed-limit pill on the bottom-right.
+ * Shared geometry for the projected map's control pill on the left: locate,
+ * zoom in and zoom out stacked top to bottom. The pill sits above the map
+ * attribution so neither covers the other, and mirrors the speed pill on the
+ * right with the same margin.
  */
 object MapZoomControls {
-    private const val WIDTH_UNITS = 0.132f
-    private const val HEIGHT_UNITS = 0.156f
-    private const val GAP_UNITS = 0.018f
+    private const val WIDTH_UNITS = 0.126f
+    private const val HEIGHT_UNITS = 0.112f
     private const val MARGIN_UNITS = 0.035f
+    private const val GAP_ABOVE_ATTRIBUTION_UNITS = 0.024f
+    private const val ATTRIBUTION_TOP_UNITS = 0.078f
 
-    fun button(zoom: MapZoom, m: ProjectedMetrics): MapZoomButton {
+    /** Top edge of the two-line attribution block above the control bar. */
+    fun attributionTop(m: ProjectedMetrics): Float = m.tabTop - m.unit * ATTRIBUTION_TOP_UNITS
+
+    /** The whole three-button pill, drawn as one surface. */
+    fun container(m: ProjectedMetrics): MapZoomButton {
         val width = m.unit * WIDTH_UNITS
         val height = m.unit * HEIGHT_UNITS
-        val gap = m.unit * GAP_UNITS
-        val margin = m.unit * MARGIN_UNITS
-        val left = m.left + margin + if (zoom == MapZoom.In) width + gap else 0f
-        val top = m.tabTop - margin - height
-        return MapZoomButton(left, top, left + width, top + height)
+        val left = m.left + m.unit * MARGIN_UNITS
+        val bottom = attributionTop(m) - m.unit * GAP_ABOVE_ATTRIBUTION_UNITS
+        val top = bottom - height * 3f
+        return MapZoomButton(left, top, left + width, bottom)
     }
 
-    /** Recenter button stacked above the zoom-out button, same size and left edge. */
-    fun locate(m: ProjectedMetrics): MapZoomButton {
-        val out = button(MapZoom.Out, m)
-        val height = out.bottom - out.top
-        val top = out.top - m.unit * GAP_UNITS - height
-        return MapZoomButton(out.left, top, out.right, top + height)
+    private fun cell(m: ProjectedMetrics, index: Int): MapZoomButton {
+        val box = container(m)
+        val height = (box.bottom - box.top) / 3f
+        val top = box.top + height * index
+        return MapZoomButton(box.left, top, box.right, top + height)
     }
+
+    fun locate(m: ProjectedMetrics): MapZoomButton = cell(m, 0)
+
+    fun button(zoom: MapZoom, m: ProjectedMetrics): MapZoomButton =
+        cell(m, if (zoom == MapZoom.In) 1 else 2)
 
     fun hitLocate(x: Float, y: Float, m: ProjectedMetrics): Boolean = locate(m).contains(x, y)
 
@@ -412,11 +436,14 @@ object DriveInput {
         val xf = x.toFloat()
         if (selected == null) {
             if (yf < metrics.launcherTop || xf < metrics.left || xf > metrics.right) return null
-            val row = ((yf - metrics.launcherTop) / metrics.launcherRowHeight).toInt()
-            val window = listWindow(state.apps.size, metrics.launcherRows, state.listPage)
+            val column = ((xf - metrics.left) / metrics.launcherCellWidth).toInt()
+            val row = ((yf - metrics.launcherTop) / metrics.launcherCellHeight).toInt()
+            if (column !in 0 until metrics.launcherColumns || row !in 0 until metrics.launcherRows) return null
+            val slot = row * metrics.launcherColumns + column
+            val window = listWindow(state.apps.size, metrics.launcherSlots, state.listPage)
             return when {
-                window.more && row == metrics.launcherRows - 1 -> CarUiAction.NextListPage
-                row in 0 until window.count -> CarUiAction.OpenApp(state.apps[window.first + row].packageName)
+                window.more && slot == window.count -> CarUiAction.NextListPage
+                slot < window.count -> CarUiAction.OpenApp(state.apps[window.first + slot].packageName)
                 else -> null
             }
         }
@@ -473,6 +500,7 @@ object DriveInput {
         return when (state.navPage) {
             NavPage.Map -> {
                 if (!inBar) {
+                    if (!selected.hasMapFrame) return null
                     if (MapZoomControls.hitLocate(xf, yf, m)) return CarUiAction.NavLocate
                     return MapZoomControls.hit(xf, yf, m)?.let { CarUiAction.NavMapZoom(it) }
                 }

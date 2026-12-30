@@ -444,7 +444,9 @@ object CarSessionController {
         val activeSession = session
         val activeLayout = activeSession?.selectedVideoConfig?.let(ProjectionLayout::of)
         val navState = driveUi.value
-        val navMapActive = navState.openedApp?.kind == ProjectedAppKind.NAVIGATION && navState.navPage == NavPage.Map
+        val openedNav = navState.openedApp
+        val navMapActive = openedNav != null && openedNav.kind == ProjectedAppKind.NAVIGATION &&
+            navState.navPage == NavPage.Map && openedNav.hasMapFrame
         if (activeSession != null && activeLayout != null && navMapActive && event.touchAction != null) {
             val mapper = HeadUnitTouchMapper(activeSession.headUnitTouchWidth, activeSession.headUnitTouchHeight, activeLayout)
             val metrics = projectionMetrics(activeLayout)

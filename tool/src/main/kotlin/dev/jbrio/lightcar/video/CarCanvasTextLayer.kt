@@ -5,6 +5,7 @@ import android.graphics.Paint
 import dev.jbrio.lightcar.DriveUiState
 import dev.jbrio.lightcar.ProjectedApp
 import dev.jbrio.lightcar.ProjectedAppKind
+import dev.jbrio.lightcar.R
 import dev.jbrio.lightcar.listWindow
 
 /** Calm clock row used by every projected page (no app-name strap). */
@@ -53,42 +54,49 @@ internal fun CarCanvasRenderer.drawLauncher(state: DriveUiState) {
         return
     }
 
-    val window = listWindow(state.apps.size, m.launcherRows, state.listPage)
-    for (index in 0 until window.count) {
-        val app = state.apps[window.first + index]
-        val rowTop = m.launcherTop + index * m.launcherRowHeight
-        val rowBottom = rowTop + m.launcherRowHeight
-        val centerY = rowTop + m.launcherRowHeight / 2f
-        val iconRadius = m.unit * 0.037f
-        val iconCx = m.left + iconRadius + m.unit * 0.004f
-        drawLauncherIcon(app, iconCx, centerY, iconRadius, Color.WHITE)
+    // Circular tool dashboard: five per row, two rows per page. Overflow adds
+    // a MORE tile after the last tool that pages to the next set of tools.
+    val window = listWindow(state.apps.size, m.launcherSlots, state.listPage)
+    val columns = m.launcherColumns
+    val circleRadius = m.unit * 0.064f
+    val labelSize = m.unit * 0.036f
+    val labelGap = m.unit * 0.050f
+    val maxLabelWidth = (m.launcherCellWidth - m.unit * 0.030f).coerceAtLeast(1f)
+    val slotsUsed = window.count + if (window.more) 1 else 0
+    val rowsUsed = ((slotsUsed + columns - 1) / columns).coerceAtLeast(1)
+    // A single row sits in the middle of the two-row area instead of hugging the header.
+    val gridTop = m.launcherTop + if (rowsUsed == 1) m.launcherCellHeight * 0.5f else 0f
+    for (slot in 0 until slotsUsed) {
+        val showMore = window.more && slot == window.count
+        val app = if (slot < window.count) state.apps[window.first + slot] else null
+        val cx = m.left + (slot % columns + 0.5f) * m.launcherCellWidth
+        val cellTop = gridTop + (slot / columns) * m.launcherCellHeight
+        val cy = cellTop + m.launcherCellHeight * 0.40f
 
-        val textLeft = iconCx + iconRadius + m.unit * 0.036f
-        val textRight = m.right - m.unit * 0.045f
-        val maxTextWidth = (textRight - textLeft).coerceAtLeast(1f)
+        paint.style = Paint.Style.FILL
+        paint.color = Color.rgb(24, 24, 24)
+        canvas.drawCircle(cx, cy, circleRadius, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = maxOf(1.5f, m.unit * 0.0025f)
+        paint.color = Color.rgb(72, 72, 72)
+        canvas.drawCircle(cx, cy, circleRadius, paint)
 
+        val labelBaseline = cy + circleRadius + labelGap
         paint.typeface = normalTypeface
-        paint.textSize = m.unit * 0.050f
-        paint.color = Color.WHITE
-        paint.textAlign = Paint.Align.LEFT
-        val label = app.label
-        if (paint.measureText(label) > maxTextWidth && paint.measureText(label) > 0f) {
-            paint.textSize *= maxTextWidth / paint.measureText(label)
-        }
-        canvas.drawText(label, textLeft, centerY - m.unit * 0.004f, paint)
-
-        paint.typeface = normalTypeface
-        paint.textSize = m.unit * 0.028f
-        paint.color = Color.rgb(178, 178, 178)
-        drawEllipsized(app.launcherDetail, textLeft, centerY + m.unit * 0.042f, maxTextWidth)
-
-        drawChevron(m.right - m.unit * 0.012f, centerY, m.unit * 0.018f, Color.rgb(165, 165, 165))
-
-        if (index < window.count - 1 || window.more) {
-            hairline(rowBottom)
+        paint.textSize = labelSize
+        paint.textAlign = Paint.Align.CENTER
+        if (showMore) {
+            drawChevron(cx, cy, m.unit * 0.018f, Color.rgb(178, 178, 178))
+            paint.color = Color.rgb(178, 178, 178)
+            canvas.drawText("MORE", cx, labelBaseline, paint)
+        } else if (app != null) {
+            drawLauncherIcon(app, cx, cy, circleRadius * 0.62f, Color.WHITE)
+            paint.color = Color.WHITE
+            canvas.drawText(ellipsizedText(app.label, paint, maxLabelWidth), cx, labelBaseline, paint)
         }
     }
-    if (window.more) drawMoreRow(m.launcherTop + (m.launcherRows - 1) * m.launcherRowHeight, m.launcherRowHeight)
+    paint.textAlign = Paint.Align.LEFT
+    paint.style = Paint.Style.FILL
 }
 
 /** Last row of a paged list: tapping it shows the next page. */
@@ -204,9 +212,15 @@ private fun CarCanvasRenderer.drawLibrary(app: ProjectedApp, listPage: Int) {
     paint.textAlign = Paint.Align.LEFT
     val summary = "$count item" + (if (count == 1) "" else "s")
     canvas.drawText(summary, m.left, titleBaseline + m.unit * 0.055f, paint)
+    val shuffleBaseline = titleBaseline + m.unit * 0.055f
+    val shuffleLabel = if (app.shuffle) "Shuffle on" else "Shuffle off"
+    val shuffleColor = if (app.shuffle) Color.WHITE else Color.rgb(178, 178, 178)
+    paint.color = shuffleColor
     paint.textAlign = Paint.Align.RIGHT
-    canvas.drawText(if (app.shuffle) "Shuffle on" else "Shuffle off", m.right, titleBaseline + m.unit * 0.055f, paint)
+    canvas.drawText(shuffleLabel, m.right, shuffleBaseline, paint)
     paint.textAlign = Paint.Align.LEFT
+    val shuffleIconCx = m.right - paint.measureText(shuffleLabel) - m.unit * 0.036f
+    drawIcon(R.drawable.ic_proj_shuffle, shuffleIconCx, shuffleBaseline - m.unit * 0.010f, m.unit * 0.014f, shuffleColor)
 
     if (app.items.isEmpty()) {
         paint.typeface = normalTypeface
@@ -245,7 +259,7 @@ private fun CarCanvasRenderer.drawLibrary(app: ProjectedApp, listPage: Int) {
         if (item.subtitle.isNotBlank()) {
             paint.typeface = normalTypeface
             paint.textSize = m.unit * 0.027f
-            paint.color = Color.rgb(168, 168, 168)
+            paint.color = if (active) Color.rgb(212, 212, 212) else Color.rgb(168, 168, 168)
             drawEllipsized(item.subtitle, textLeft, centerY + m.unit * 0.035f, maxTextWidth)
         }
         if (index < window.count - 1 || window.more) {

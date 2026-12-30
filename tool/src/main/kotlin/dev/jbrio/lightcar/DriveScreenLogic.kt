@@ -24,7 +24,7 @@ fun carAudioRow(active: Boolean, projecting: Boolean): CarAudioRow = when {
 fun previewError(voiceError: String?, videoError: String): String? =
     voiceError?.takeIf { it.isNotBlank() } ?: videoError.takeIf { it.isNotBlank() }
 
-enum class PreviewControlIcon { Back, Previous, Play, Pause, Next, Library }
+enum class PreviewControlIcon { Back, Previous, Play, Pause, Next, Recent, Library }
 
 sealed interface PreviewControlAction {
     data object Back : PreviewControlAction
@@ -65,5 +65,5 @@ fun navigationPreviewControls(app: ProjectedApp): List<PreviewControl> = listOf(
         if (app.playing) PreviewControlIcon.Pause else PreviewControlIcon.Play,
         PreviewControlAction.AppCommand(LightCarProtocol.CMD_TOGGLE),
     ),
-    PreviewControl("RECENT", PreviewControlIcon.Next, PreviewControlAction.AppCommand(LightCarProtocol.CMD_NEXT)),
+    PreviewControl("RECENT", PreviewControlIcon.Recent, PreviewControlAction.AppCommand(LightCarProtocol.CMD_NEXT)),
 )

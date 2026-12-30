@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SimpleLightScreen
+import com.thelightphone.sdk.ui.LightIcons
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightTheme
@@ -57,6 +58,7 @@ class LogScreen(sealedActivity: SealedLightActivity) : SimpleLightScreen<Unit>(s
                 } else {
                     LightMenuRow(
                         title = "Clear log",
+                        icon = LightIcons.TRASH,
                         showArrow = false,
                         onClick = {
                             CarSessionController.clearPersistedLog()

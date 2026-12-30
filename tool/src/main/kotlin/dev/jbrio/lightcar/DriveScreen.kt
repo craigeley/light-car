@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -28,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.thelightphone.sdk.LightProjectionAudio
 import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.LightViewModel
@@ -193,11 +197,11 @@ class DriveScreen(private val sealed: SealedLightActivity) :
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier.padding(vertical = 1.5f.verticalGridUnitsAsDp()),
                                 ) {
-                                    LightIcon(icon = LightIcons.LIST, size = 4f, contentDescription = null)
+                                    LightIcon(icon = LightIcons.LARGE_LIST, size = 4f, contentDescription = null)
                                     Column(modifier = Modifier.padding(start = 1f.gridUnitsAsDp())) {
-                                        LightText(text = "No apps yet", variant = LightTextVariant.Heading)
+                                        LightText(text = "No tools yet", variant = LightTextVariant.Heading)
                                         LightText(
-                                            text = "Install a Light Car app such as Amp or CompactCast.",
+                                            text = "Install a Light Car tool such as Amp or CompactCast.",
                                             variant = LightTextVariant.Copy,
                                             lighten = true,
                                         )
@@ -219,7 +223,7 @@ class DriveScreen(private val sealed: SealedLightActivity) :
                                 }
                                 LightMenuRow(
                                     title = "Setup",
-                                    icon = LightIcons.LIST,
+                                    icon = LightIcons.SETTINGS,
                                     onClick = {
                                         navigateTo(::SetupScreen) { next ->
                                             when (next) {
@@ -268,7 +272,7 @@ class DriveScreen(private val sealed: SealedLightActivity) :
                                 CarAudioRow.TurnOn -> LightMenuRow(
                                     title = "Turn on car audio",
                                     icon = LightIcons.SPEAKER_ON,
-                                    detail = "Allow audio capture for media apps",
+                                    detail = "Allow audio capture for media tools",
                                     showArrow = false,
                                     onClick = { scope.launch { ensureCarAudio() } },
                                 )
@@ -346,11 +350,12 @@ private fun ProjectedApp.iconConfiguration(): LightIconConfiguration = when (ico
     "audiobook", "audiobooks", "book", "books" -> LightIcons.AUDIOBOOK
     "music", "note" -> LightIcons.MUSIC
     "map", "maps", "navigation" -> LightIcons.MAPS
-    "app", "tool", "list", "other" -> LightIcons.LIST
+    "list" -> LightIcons.LIST
+    "app", "tool", "other" -> LightIcons.LARGE_LIST
     else -> when (kind) {
         ProjectedAppKind.MEDIA -> LightIcons.MUSIC
         ProjectedAppKind.NAVIGATION -> LightIcons.MAPS
-        ProjectedAppKind.OTHER -> LightIcons.LIST
+        ProjectedAppKind.OTHER -> LightIcons.LARGE_LIST
     }
 }
 
@@ -361,24 +366,53 @@ private fun PhoneAppLauncher(apps: List<ProjectedApp>) {
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(vertical = 1.5f.verticalGridUnitsAsDp()),
         ) {
-            LightIcon(icon = LightIcons.LIST, size = 4f, contentDescription = null)
+            LightIcon(icon = LightIcons.LARGE_LIST, size = 4f, contentDescription = null)
             Column(modifier = Modifier.padding(start = 1f.gridUnitsAsDp())) {
-                LightText(text = "Apps", variant = LightTextVariant.Heading)
+                LightText(text = "Tools", variant = LightTextVariant.Heading)
                 LightText(
-                    text = "${apps.size} Light Car app" + if (apps.size == 1) "" else "s",
+                    text = "${apps.size} tool" + if (apps.size == 1) "" else "s",
                     variant = LightTextVariant.Copy,
                     lighten = true,
                 )
             }
         }
         LightRule()
-        apps.forEach { app ->
-            LightMenuRow(
-                title = app.label,
-                icon = app.iconConfiguration(),
-                detail = app.launcherDetail,
-                onClick = { CarSessionController.openApp(app.packageName) },
-            )
+        apps.chunked(5).forEach { rowApps ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 0.75f.verticalGridUnitsAsDp()),
+            ) {
+                rowApps.forEach { app ->
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .weight(1f)
+                            .lightClickable { CarSessionController.openApp(app.packageName) }
+                            .padding(vertical = 0.5f.verticalGridUnitsAsDp()),
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(5f.gridUnitsAsDp())
+                                .background(LightThemeTokens.colors.content.copy(alpha = 0.10f), CircleShape)
+                                .border(1.dp, LightThemeTokens.colors.content.copy(alpha = 0.32f), CircleShape),
+                        ) {
+                            LightIcon(icon = app.iconConfiguration(), size = 2.5f, contentDescription = app.label)
+                        }
+                        LightText(
+                            text = app.label,
+                            variant = LightTextVariant.Fine,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 0.35f.verticalGridUnitsAsDp()),
+                        )
+                    }
+                }
+                repeat(5 - rowApps.size) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
         }
     }
 }
@@ -479,7 +513,7 @@ private fun PhoneAppPage(app: ProjectedApp, showLibrary: Boolean) {
             PhonePreviewControls(navigationPreviewControls(app))
         } else {
             LightMenuRow(
-                title = "Back to apps",
+                title = "Back to tools",
                 icon = LightIcons.BACK,
                 showArrow = false,
                 onClick = { CarSessionController.openApp(null) },
@@ -566,6 +600,7 @@ private fun PreviewControlIcon.lightIcon(): LightIconConfiguration = when (this)
     PreviewControlIcon.Play -> LightIcons.PLAY
     PreviewControlIcon.Pause -> LightIcons.PAUSE
     PreviewControlIcon.Next -> LightIcons.FAST_FORWARD
+    PreviewControlIcon.Recent -> LightIcons.ALARM
     PreviewControlIcon.Library -> LightIcons.LIST
 }
 

@@ -147,24 +147,29 @@ package (`dev.jbrio.lightcar`), and rejects shared UIDs.
 
 ## Projected UI
 
-- **Launcher:** centered clock, `Apps` heading with connection and app count,
-  then one row per app with its kind icon, mixed-case name, one-line
-  status/now-playing summary and a chevron. Touching a row opens the app.
-  When the apps do not all fit, the last row becomes `MORE`; tapping it shows
-  the next page and the list wraps around.
+- **Tools:** centered clock, `Tools` heading with connection on the left and
+  `N tools` on the right, then a dashboard of circular tool tiles in rows of
+  five, up to two rows per page. Each tile shows the tool's icon (generic
+  tools use a grid) and its name underneath. Touching a tile opens the tool.
+  A single row is vertically centered. When the tools do not all fit, a
+  circular `MORE` tile follows the last tool; tapping it shows the next page
+  and the pages wrap around.
 - **Media now playing:** title, artist/album, status and a thin progress bar
   with times. Bottom bar: `BACK`, `PREV`, `PLAY/PAUSE`, `NEXT`, `LIBRARY`.
-- **Media library:** `Library` heading, item count, and `Shuffle on` or
-  `Shuffle off` on the right of the heading. Tapping the right side of the
+- **Media library:** `Library` heading, item count, and a shuffle icon with
+  `Shuffle on` or `Shuffle off` on the right of the heading. Tapping the right side of the
   heading sends `shuffle`. Tapping a row sends `play_item` with that item's
   index. Long lists page with a `MORE` row. `PLAYER` returns to now playing.
 - **Navigation map:** full-bleed app map frame with a top scrim carrying the
   clock, turn glyph, instruction and detail line, map attribution, a
-  speed/limit pill on the bottom-right and minus/plus zoom buttons mirroring
-  it on the bottom-left. The zoom buttons send the existing `map_scale`
-  command around the visible map center. A `locate` button above the zoom
-  buttons sends `map_locate`. Bottom bar: `BACK`, `SEARCH`, `START/STOP`
-  (`toggle`), `RECENT` (`next`, the next recent destination). While no frame is available the
+  speed/limit pill on the bottom-right and a matching control pill on the
+  bottom-left, stacked locate, zoom in, zoom out above the map attribution.
+  The zoom buttons send the existing `map_scale` command around the visible
+  map center, and the locate button sends `map_locate`. The control pill and
+  attribution are shown only while a map frame is on screen; before the first
+  frame the bottom bar stays active. Bottom bar: `BACK`, `SEARCH`,
+  `START/STOP` (`toggle`), `RECENT` (clock icon, `next`, the next recent
+  destination). While no frame is available the
   centre shows `Starting map…` / `Waiting for the map…` or the app's error.
 - **Navigation search:** query field with a caret and a QWERTY keyboard
   (number row `1-0`, `QWERTYUIOP`, centred `ASDFGHJKL`, and `ZXCVBNM` flanked

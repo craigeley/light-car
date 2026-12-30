@@ -83,13 +83,14 @@ class DriveUiTest {
         )
         val state = DriveUiState(apps = listOf(amp))
         val metrics = projectionMetrics(layout)
-        val firstRowY = (metrics.launcherTop + metrics.launcherRowHeight * 0.5f).toInt()
+        val firstCellX = (metrics.left + metrics.launcherCellWidth * 0.5f).toInt()
+        val firstCellY = (metrics.launcherTop + metrics.launcherCellHeight * 0.5f).toInt()
         assertEquals(
             CarUiAction.OpenApp("com.sublunar.amp"),
-            DriveInput.actionForTouch(300, firstRowY, layout, state),
+            DriveInput.actionForTouch(firstCellX, firstCellY, layout, state),
         )
-        // The header is not a row.
-        assertEquals(null, DriveInput.actionForTouch(300, 120, layout, state))
+        // The header is not a tile.
+        assertEquals(null, DriveInput.actionForTouch(firstCellX, 120, layout, state))
     }
 
     @Test
@@ -183,36 +184,61 @@ class DriveUiTest {
     }
 
     @Test
-    fun `projected map zoom controls mirror the speed pill on the left`() {
+    fun `projected map controls stack vertically above the attribution`() {
         val layout = dev.jbrio.lightcar.car.ProjectionLayout.full(1280, 720)
         val nav = ProjectedApp(
             packageName = "dev.jbrio.lightmaps",
             label = "Maps",
             kind = ProjectedAppKind.NAVIGATION,
             ready = true,
+            mapImage = byteArrayOf(1),
+            mapRevision = 1,
         )
         val state = DriveUiState(apps = listOf(nav), selectedApp = nav.packageName)
         val m = projectionMetrics(layout)
-        val out = MapZoomControls.button(MapZoom.Out, m)
+        val box = MapZoomControls.container(m)
+        val locate = MapZoomControls.locate(m)
         val zoomIn = MapZoomControls.button(MapZoom.In, m)
-        assertTrue(out.left > m.left && out.right < (m.left + m.right) / 2f)
-        assertTrue(out.right < zoomIn.left)
-        assertEquals(out.bottom, zoomIn.bottom, 0.01f)
-        assertEquals(m.tabTop - m.unit * 0.035f, out.bottom, 0.01f)
-        assertEquals(
-            CarUiAction.NavMapZoom(MapZoom.Out),
-            DriveInput.actionForTouch(out.centerX.toInt(), out.centerY.toInt(), layout, state),
-        )
+        val out = MapZoomControls.button(MapZoom.Out, m)
+        // One left-aligned pill: locate, then zoom in, then zoom out.
+        assertEquals(box.top, locate.top, 0.01f)
+        assertEquals(box.bottom, out.bottom, 0.01f)
+        assertEquals(locate.left, zoomIn.left, 0.01f)
+        assertEquals(zoomIn.left, out.left, 0.01f)
+        assertEquals(locate.bottom, zoomIn.top, 0.01f)
+        assertEquals(zoomIn.bottom, out.top, 0.01f)
+        assertTrue(out.right < (m.left + m.right) / 2f)
+        assertTrue(out.bottom <= MapZoomControls.attributionTop(m))
+        assertEquals(CarUiAction.NavLocate, DriveInput.actionForTouch(locate.centerX.toInt(), locate.centerY.toInt(), layout, state))
         assertEquals(
             CarUiAction.NavMapZoom(MapZoom.In),
             DriveInput.actionForTouch(zoomIn.centerX.toInt(), zoomIn.centerY.toInt(), layout, state),
         )
         assertEquals(
+            CarUiAction.NavMapZoom(MapZoom.Out),
+            DriveInput.actionForTouch(out.centerX.toInt(), out.centerY.toInt(), layout, state),
+        )
+        // Empty map space and the attribution band are not buttons.
+        assertEquals(
             null,
-            DriveInput.actionForTouch(((out.right + zoomIn.left) / 2f).toInt(), out.centerY.toInt(), layout, state),
+            DriveInput.actionForTouch((zoomIn.right + m.unit * 0.08f).toInt(), zoomIn.centerY.toInt(), layout, state),
+        )
+        assertEquals(
+            null,
+            DriveInput.actionForTouch(locate.centerX.toInt(), (MapZoomControls.attributionTop(m) + m.unit * 0.02f).toInt(), layout, state),
         )
         assertTrue(MapZoom.In.factor > 1f)
         assertTrue(MapZoom.Out.factor < 1f)
+        // Before a map frame arrives the controls are hidden and ignore taps,
+        // while the bottom bar keeps working.
+        val waiting = DriveUiState(
+            apps = listOf(nav.copy(mapImage = null, mapRevision = 0)),
+            selectedApp = nav.packageName,
+        )
+        assertEquals(null, DriveInput.actionForTouch(locate.centerX.toInt(), locate.centerY.toInt(), layout, waiting))
+        val barY = ((m.tabTop + m.tabBottom) / 2f).toInt()
+        val searchX = (m.left + m.usableWidth * 0.375f).toInt()
+        assertEquals(CarUiAction.NavOpenSearch, DriveInput.actionForTouch(searchX, barY, layout, waiting))
     }
 
     @Test
@@ -397,20 +423,26 @@ class DriveUiTest {
     }
 
     @Test
-    fun `long launcher shows a MORE row that pages to the next apps`() {
+    fun `long launcher grid uses a MORE tile and five per row`() {
         val layout = dev.jbrio.lightcar.car.ProjectionLayout.full(1280, 720)
         val apps = (0 until 12).map { ProjectedApp(packageName = "app.$it", label = "App $it") }
         val m = projectionMetrics(layout)
-        val x = (m.left + 10f).toInt()
-        val firstRowY = (m.launcherTop + m.launcherRowHeight * 0.5f).toInt()
-        val moreRowY = (m.launcherTop + m.launcherRowHeight * (m.launcherRows - 0.5f)).toInt()
+        assertEquals(5, m.launcherColumns)
+        fun centerX(slot: Int) = (m.left + (slot % m.launcherColumns + 0.5f) * m.launcherCellWidth).toInt()
+        fun centerY(slot: Int) = (m.launcherTop + (slot / m.launcherColumns + 0.5f) * m.launcherCellHeight).toInt()
         val state = DriveUiState(apps = apps)
-        assertEquals(CarUiAction.OpenApp("app.0"), DriveInput.actionForTouch(x, firstRowY, layout, state))
-        assertEquals(CarUiAction.NextListPage, DriveInput.actionForTouch(x, moreRowY, layout, state))
-        assertEquals(
-            CarUiAction.OpenApp("app.${m.launcherRows - 1}"),
-            DriveInput.actionForTouch(x, firstRowY, layout, state.copy(listPage = 1)),
-        )
+        assertEquals(CarUiAction.OpenApp("app.0"), DriveInput.actionForTouch(centerX(0), centerY(0), layout, state))
+        assertEquals(CarUiAction.OpenApp("app.4"), DriveInput.actionForTouch(centerX(4), centerY(4), layout, state))
+        // Slot 5 starts the second row.
+        assertEquals(CarUiAction.OpenApp("app.5"), DriveInput.actionForTouch(centerX(5), centerY(5), layout, state))
+        // With overflow, the last slot is the MORE tile.
+        val moreSlot = m.launcherSlots - 1
+        assertEquals(CarUiAction.NextListPage, DriveInput.actionForTouch(centerX(moreSlot), centerY(moreSlot), layout, state))
+        assertEquals(CarUiAction.OpenApp("app.9"), DriveInput.actionForTouch(centerX(0), centerY(0), layout, state.copy(listPage = 1)))
+        // On the last page MORE follows the remaining tools, and empty slots are not touch targets.
+        val lastPage = state.copy(listPage = 1)
+        assertEquals(CarUiAction.NextListPage, DriveInput.actionForTouch(centerX(3), centerY(3), layout, lastPage))
+        assertEquals(null, DriveInput.actionForTouch(centerX(5), centerY(5), layout, lastPage))
     }
 
     @Test
@@ -436,7 +468,14 @@ class DriveUiTest {
     @Test
     fun `projected map locate button sits above zoom out and triggers locate`() {
         val layout = dev.jbrio.lightcar.car.ProjectionLayout.full(1280, 720)
-        val nav = ProjectedApp(packageName = "dev.jbrio.lightmaps", label = "Maps", kind = ProjectedAppKind.NAVIGATION, ready = true)
+        val nav = ProjectedApp(
+            packageName = "dev.jbrio.lightmaps",
+            label = "Maps",
+            kind = ProjectedAppKind.NAVIGATION,
+            ready = true,
+            mapImage = byteArrayOf(1),
+            mapRevision = 1,
+        )
         val state = DriveUiState(apps = listOf(nav), selectedApp = nav.packageName)
         val m = projectionMetrics(layout)
         val locate = MapZoomControls.locate(m)

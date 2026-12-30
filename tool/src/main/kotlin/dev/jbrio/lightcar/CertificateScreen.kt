@@ -67,7 +67,7 @@ class CertificateScreen(sealedActivity: SealedLightActivity) :
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(top = 1f.verticalGridUnitsAsDp()),
                 ) {
-                    LightIcon(icon = LightIcons.SETTINGS, size = 3f, contentDescription = null)
+                    LightIcon(icon = LightIcons.STAR, size = 3f, contentDescription = null)
                     Column(modifier = Modifier.padding(start = 1f.gridUnitsAsDp())) {
                         LightText(
                             text = if (imported) "Imported certificate" else "Built-in certificate",

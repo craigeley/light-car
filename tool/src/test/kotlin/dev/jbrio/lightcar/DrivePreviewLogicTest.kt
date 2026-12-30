@@ -89,7 +89,7 @@ class DrivePreviewLogicTest {
             listOf(
                 PreviewControlIcon.Back,
                 PreviewControlIcon.Play,
-                PreviewControlIcon.Next,
+                PreviewControlIcon.Recent,
             ),
             idle.map { it.icon },
         )

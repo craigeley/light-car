@@ -33,7 +33,7 @@ internal class CarCanvasCache(
     m: ProjectedMetrics,
     private val boldTypeface: Typeface,
 ) {
-    private val clockFormat = SimpleDateFormat("HH:mm", Locale.US)
+    private val clockFormat = SimpleDateFormat("h:mm", Locale.US)
     private var clockMinute = Long.MIN_VALUE
     private var clockText = ""
 

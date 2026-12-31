@@ -25,6 +25,15 @@ class ProjectionLayoutTest {
     )
 
     @Test
+    fun `a video option is described with its visible size and raw values`() {
+        assertEquals(
+            "800x480 (type 1) visible 800x450 margins l0 t15 r0 b15 dpi=160 fps=2 codec=3",
+            video(AaEnums.RES_480P, heightMargin = 30, codecType = 3).describe(),
+        )
+        assertEquals("720x1280 (type 6) visible 720x1280 dpi=160 fps=2 codec=3", video(6, codecType = 3).describe())
+    }
+
+    @Test
     fun `legacy width and height margins split evenly around the frame`() {
         val layout = ProjectionLayout.of(video(AaEnums.RES_720P, widthMargin = 101, heightMargin = 41))
         assertEquals(1280, layout.width)

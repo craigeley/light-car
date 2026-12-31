@@ -175,6 +175,13 @@ data class AaVideoConfig(
 ) {
     val width: Int get() = AaMessages.videoResolutionSize(resolution).first
     val height: Int get() = AaMessages.videoResolutionSize(resolution).second
+
+    /** One log line with everything the head unit said about this size, raw enum values included. */
+    fun describe(): String {
+        val layout = ProjectionLayout.of(this)
+        return "${width}x$height (type $resolution) visible ${layout.visibleWidth}x${layout.visibleHeight}" +
+            "${layout.describe()} dpi=$dpi fps=$fps codec=$codecType"
+    }
 }
 
 data class AaAudioConfig(

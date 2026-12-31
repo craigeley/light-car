@@ -135,6 +135,18 @@ internal class AaMessageHandler(private val session: AaSession) {
                 )
                 session.log(
                     CarLogLevel.Info,
+                    "Head unit software: ${serviceDiscovery.softwareVersion.ifBlank { "not reported" }}",
+                )
+                serviceDiscovery.channels.forEach { channel ->
+                    channel.avChannel?.videoConfigs?.forEachIndexed { index, config ->
+                        session.log(
+                            CarLogLevel.Info,
+                            "Video option #${channel.channelId}/$index: ${config.describe()}",
+                        )
+                    }
+                }
+                session.log(
+                    CarLogLevel.Info,
                     "Ping interval ${serviceDiscovery.pingIntervalMs} ms, timeout ${serviceDiscovery.pingTimeoutMs} ms",
                 )
                 serviceDiscovery.channels.firstOrNull { it.inputChannel != null }?.inputChannel?.let { input ->
